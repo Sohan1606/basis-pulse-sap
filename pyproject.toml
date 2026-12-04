@@ -15,5 +15,5 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["PLR2004", "S101"]
+"tests/**" = ["PLR2004", "S101", "PLR0915"]
 "tests/conftest.py" = ["E402", "SIM115"]  # env must be set before app import
