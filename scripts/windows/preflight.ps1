@@ -66,11 +66,19 @@ Add-Check "Git" ($null -ne $git) $(if ($git) { (git --version) } else { "not fou
 # 6. PowerShell version
 Add-Check "PowerShell >= 5.1" ($PSVersionTable.PSVersion.Major -ge 5) "v$($PSVersionTable.PSVersion)"
 
-# 7. Required ports free
+# 7. Required ports free (ports used by OUR OWN running Docker stack are OK)
 $ports = @(3000, 8000, 8080, 9090)
 foreach ($p in $ports) {
-    $busy = Get-NetTCPConnection -LocalPort $p -State Listen -ErrorAction SilentlyContinue
-    Add-Check "Port $p free" ($null -eq $busy) $(if ($busy) { "IN USE by PID $($busy[0].OwningProcess)" } else { "free" })
+    $busy = Get-NetTCPConnection -LocalPort $p -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($null -eq $busy) {
+        Add-Check "Port $p free" $true "free"
+    } else {
+        $proc = Get-Process -Id $busy.OwningProcess -ErrorAction SilentlyContinue
+        $procName = if ($proc) { $proc.ProcessName } else { "unknown" }
+        # Docker Desktop / our containers legitimately hold these ports when the stack is up
+        $ours = $procName -match "docker|com.docker|wsl|vpnkit"
+        Add-Check "Port $p free" $ours "$(if ($ours) { "used by our running Docker stack (PID $($busy.OwningProcess), $procName) - OK" } else { "IN USE by $procName (PID $($busy.OwningProcess))" })"
+    }
 }
 
 # 8. Disk space on system drive (>= 15 GB recommended)
