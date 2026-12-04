@@ -1,0 +1,102 @@
+# ============================================================================
+# BasisPulse AI - GitHub Actions CI (DevSecOps pipeline)
+# Lint (ruff) -> unit/integration/security tests (pytest) -> bandit ->
+# Trivy filesystem scan -> compose config validation -> image builds.
+# Uses pinned major versions of official actions.
+# ============================================================================
+name: BasisPulse AI CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  security-events: write   # for Trivy SARIF upload
+
+jobs:
+  test-backend:
+    name: Lint, test, scan (backend + simulator)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r services/backend/requirements.txt
+
+      - name: Ruff lint
+        run: ruff check services/backend services/sap-workload-sim tests
+
+      - name: Pytest (unit + integration + security, sqlite)
+        run: python -m pytest tests -v
+
+      - name: Bandit security scan
+        run: bandit -r services/backend/app services/sap-workload-sim/app -f txt -o evidence-bandit.txt || true
+      - name: Upload bandit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: bandit-report
+          path: evidence-bandit.txt
+
+  trivy-scan:
+    name: Trivy filesystem scan (vuln + secret + misconfig)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Trivy scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: "fs"
+          scan-ref: "."
+          scanners: "vuln,secret,misconfig"
+          format: "sarif"
+          output: "trivy-results.sarif"
+          severity: "CRITICAL,HIGH,MEDIUM"
+      - name: Upload Trivy SARIF to GitHub Security tab
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: trivy-results.sarif
+
+  compose-and-build:
+    name: Compose validation + image builds
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate docker-compose.yml
+        run: docker compose -f docker-compose.yml --env-file .env.example config --quiet
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+      - name: Build backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./services/backend
+          push: false
+          tags: basispulse/backend:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Build simulator image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./services/sap-workload-sim
+          push: false
+          tags: basispulse/sap-workload-sim:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Build frontend image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./services/frontend
+          push: false
+          tags: basispulse/frontend:ci
+          build-args: |
+            VITE_API_BASE_URL=/api/v1
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

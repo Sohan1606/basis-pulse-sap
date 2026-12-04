@@ -1,0 +1,43 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+htmlcov/
+coverage.xml
+
+# Environment / secrets
+.env
+.env.local
+*.pem
+*.key
+
+# Evidence collected at runtime (kept out of git)
+evidence/logs/*
+evidence/screenshots/*
+evidence/security-scans/*
+!evidence/logs/.gitkeep
+!evidence/screenshots/.gitkeep
+!evidence/security-scans/.gitkeep
+
+# Node / frontend
+node_modules/
+dist/
+build/
+*.log
+
+# Docker
+.dockerignore
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Test artifacts
+tests/.test-results/

@@ -1,0 +1,98 @@
+{
+  "title": "BasisPulse AI - Operations Overview",
+  "uid": "basispulse-overview",
+  "tags": ["basispulse", "operations"],
+  "timezone": "browser",
+  "refresh": "15s",
+  "time": { "from": "now-1h", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "title": "HTTP requests by status (backend)",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "targets": [
+        { "expr": "sum by (status) (rate(basispulse_http_requests_total[5m]))", "legendFormat": "{{status}}", "refId": "A" }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Incidents created (by severity, simulated SAP workload)",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "targets": [
+        { "expr": "sum by (severity) (increase(basispulse_incidents_created_total{authenticity=\"SIMULATED_SAP_ERP_WORKLOAD\"}[1h]))", "legendFormat": "{{severity}}", "refId": "A" }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Open incidents",
+      "type": "stat",
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 8 },
+      "targets": [ { "expr": "basispulse_incidents_open", "refId": "A" } ]
+    },
+    {
+      "id": 4,
+      "title": "Database up",
+      "type": "stat",
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 8 },
+      "targets": [ { "expr": "basispulse_database_up", "refId": "A" } ]
+    },
+    {
+      "id": 5,
+      "title": "Ingest rate by authenticity",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "gridPos": { "h": 4, "w": 12, "x": 12, "y": 8 },
+      "targets": [
+        { "expr": "sum by (authenticity) (rate(basispulse_ingest_events_total[5m]))", "legendFormat": "{{authenticity}}", "refId": "A" }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "AI inference outcomes",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "gridPos": { "h": 4, "w": 12, "x": 0, "y": 12 },
+      "targets": [
+        { "expr": "sum by (method, outcome) (rate(basispulse_ai_inference_total[5m]))", "legendFormat": "{{method}}/{{outcome}}", "refId": "A" }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Request latency p95 (backend)",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 12 },
+      "targets": [
+        { "expr": "histogram_quantile(0.95, sum by (le) (rate(basispulse_http_request_duration_seconds_bucket[5m])))", "legendFormat": "p95", "refId": "A" }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Live logs - simulated SAP workload events",
+      "type": "logs",
+      "datasource": { "type": "loki", "uid": "Loki" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 20 },
+      "targets": [
+        { "expr": "{service=\"sap-workload-sim\"} |= \"SIMULATED\"", "refId": "A" }
+      ]
+    },
+    {
+      "id": 9,
+      "title": "Live logs - genuine local infrastructure (backend)",
+      "type": "logs",
+      "datasource": { "type": "loki", "uid": "Loki" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 20 },
+      "targets": [
+        { "expr": "{service=\"backend\", authenticity=\"GENUINE_LOCAL_INFRA\"}", "refId": "A" }
+      ]
+    }
+  ],
+  "schemaVersion": 39,
+  "version": 1
+}
