@@ -89,6 +89,12 @@ def analyze_incident(incident_id: str, user: CurrentUser, db: Session = Depends(
     correlated = correlate_incidents(db, incident)
     incident.correlated_incident_ids = json.dumps(correlated)
 
+    # Re-analysis replaces the previous report (one RCA per incident)
+    existing = db.query(RcaReport).filter(RcaReport.incident_id == incident_id).first()
+    if existing:
+        db.delete(existing)
+        db.commit()
+
     started = time.perf_counter()
     report = None
     if ollama_available():

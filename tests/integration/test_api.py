@@ -154,3 +154,14 @@ def test_demo_scenario_catalog(client, admin_headers):
     assert r.status_code == 200
     ids = [s["id"] for s in r.json()["scenarios"]]
     assert "st22_tsv_tnew" in ids and "injection_probe" in ids
+
+
+def test_reanalysis_replaces_rca(client, admin_headers):
+    """Analyzing the same incident twice must succeed (report is replaced, not duplicated)."""
+    r = ingest_simulated_event(client, "Background job ZTEST2 failed (simulated)", "SM37_JOB_FAILED", txn="SM37", severity="MAJOR")
+    iid = r.json()["incident_id"]
+    first = client.post(f"/api/v1/incidents/{iid}/analyze", headers=admin_headers)
+    second = client.post(f"/api/v1/incidents/{iid}/analyze", headers=admin_headers)
+    assert first.status_code == 200 and second.status_code == 200
+    detail = client.get(f"/api/v1/incidents/{iid}", headers=admin_headers).json()
+    assert detail["rca"] is not None and detail["rca"]["id"] == second.json()["id"]

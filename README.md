@@ -160,7 +160,17 @@ wsl -d Ubuntu-24.04 -- bash basis-pulse-sap/scripts/linux/ssh-audit.sh
 | GET | `/api/v1/config` | user | non-secret runtime config |
 | GET | `/metrics` | public | Prometheus metrics |
 
-## 8. Testing
+## 8. Optional local AI (one command - great for demos/internship interviews)
+
+The platform works fully without AI (deterministic rule engine). To add a **local LLM** (Ollama on your GPU, free, offline):
+
+```powershell
+.\scripts\windows\enable-ai.ps1     # pulls qwen2.5:3b once, sets AI_ENABLED=true, restarts backend, verifies
+```
+
+Then run any incident analysis - the RCA report will show `inference_method: OLLAMA_LOCAL` instead of `DETERMINISTIC_FALLBACK`. See [docs/AI_LAYER.md](docs/AI_LAYER.md) for the safety design (structured JSON only, log text treated as untrusted, LLM output never executed).
+
+## 9. Testing
 
 ```powershell
 .\scripts\windows\test.ps1          # full suite into evidence/
