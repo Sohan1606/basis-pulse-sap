@@ -1,8 +1,7 @@
 # ============================================================================
-# BasisPulse AI - GitHub Actions CI (DevSecOps pipeline)
-# Lint (ruff) -> unit/integration/security tests (pytest) -> bandit ->
-# Trivy filesystem scan -> compose config validation -> image builds.
-# Uses pinned versions of official actions.
+# BasisPulse AI CI - tests, security scanning, Compose validation, image builds,
+# and a runtime check that proves Alloy sends both authenticities to Loki.
+# JavaScript actions use Node 24-compatible major versions.
 # ============================================================================
 name: BasisPulse AI CI
 
@@ -14,16 +13,16 @@ on:
 
 permissions:
   contents: read
-  security-events: write   # for Trivy SARIF upload
+  security-events: write
 
 jobs:
   test-backend:
-    name: Lint, test, scan (backend + simulator)
+    name: Lint, tests, and Bandit
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -35,69 +34,123 @@ jobs:
       - name: Ruff lint
         run: ruff check services/backend services/sap-workload-sim tests
 
-      - name: Pytest (unit + integration + security, sqlite)
+      - name: Pytest (unit, integration, security)
         run: python -m pytest tests -v
 
-      - name: Bandit security scan (fails the job on findings)
+      - name: Bandit security scan (findings fail the job)
         run: bandit -r services/backend/app services/sap-workload-sim/app -f txt -o bandit-report.txt
-      - name: Upload bandit report
+
+      - name: Upload Bandit report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: bandit-report
           path: bandit-report.txt
+          if-no-files-found: warn
 
   trivy-scan:
-    name: Trivy filesystem scan (vuln + secret + misconfig)
+    name: Trivy filesystem scan
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - name: Trivy scan
+      - uses: actions/checkout@v7
+
+      - name: Trivy full report (Critical through Low)
         uses: aquasecurity/trivy-action@v0.36.0
         with:
-          scan-type: "fs"
-          scan-ref: "."
-          scanners: "vuln,secret,misconfig"
-          format: "sarif"
-          output: "trivy-results.sarif"
-          severity: "CRITICAL,HIGH,MEDIUM"
-          # do not fail the build on findings; they are reported to the Security tab
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig
+          format: sarif
+          output: trivy-results.sarif
+          severity: CRITICAL,HIGH,MEDIUM,LOW
           exit-code: "0"
-      - name: Upload Trivy SARIF to GitHub Security tab
-        if: always()
-        uses: github/codeql-action/upload-sarif@v3
+
+      - name: Upload full Trivy report to GitHub Security
+        if: always() && hashFiles('trivy-results.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: trivy-results.sarif
+
+      - name: Set up Trivy CLI for development dependency scan
+        uses: aquasecurity/setup-trivy@v0.3.1
+        with:
+          version: 0.77.0
+
+      - name: Trivy report including npm development dependencies
+        run: trivy fs --include-dev-deps --scanners vuln --severity CRITICAL,HIGH,MEDIUM,LOW --format sarif --output trivy-dev-results.sarif --exit-code 0 .
+
+      - name: Upload development dependency SARIF
+        if: always() && hashFiles('trivy-dev-results.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: trivy-dev-results.sarif
+          category: trivy-dev-dependencies
+
+      - name: Trivy development dependency gate (fixable Critical/High)
+        run: trivy fs --include-dev-deps --scanners vuln --severity CRITICAL,HIGH --ignore-unfixed --format table --output trivy-dev-gate.txt --exit-code 1 .
+
+      - name: Trivy filesystem release gate (fixable Critical/High)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig
+          format: table
+          output: trivy-gate.txt
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - name: Upload Trivy filesystem reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: trivy-filesystem-reports
+          path: |
+            trivy-results.sarif
+            trivy-gate.txt
+            trivy-dev-results.sarif
+            trivy-dev-gate.txt
+          if-no-files-found: warn
 
   compose-and-build:
     name: Compose validation + image builds
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+
       - name: Create CI env file from example
         run: cp .env.example .env
+
       - name: Validate docker-compose.yml
-        run: docker compose config --quiet
+        run: docker compose --env-file .env config --quiet
+
+      - name: Validate Grafana Alloy v1.22 configuration
+        run: docker run --rm -v "$PWD/monitoring/alloy/config.alloy:/etc/alloy/config.alloy:ro" grafana/alloy:v1.22.0 validate /etc/alloy/config.alloy
+
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
+
       - name: Build backend image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: ./services/backend
           push: false
           tags: basispulse/backend:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
       - name: Build simulator image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: ./services/sap-workload-sim
           push: false
           tags: basispulse/sap-workload-sim:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
       - name: Build frontend image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: ./services/frontend
           push: false
@@ -106,3 +159,125 @@ jobs:
             VITE_API_BASE_URL=/api/v1
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  runtime-observability:
+    name: Compose runtime + Alloy-to-Loki verification
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install failure-injection client dependencies
+        run: python -m pip install -r services/backend/requirements.txt
+
+      - name: Create CI env file from example
+        run: cp .env.example .env
+
+      - name: Start full local stack
+        id: stack
+        run: docker compose --env-file .env up -d --build
+
+      - name: Trivy full backend image report
+        if: steps.stack.outcome == 'success'
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: image
+          image-ref: basispulse/backend:1.0.0
+          scanners: vuln
+          format: table
+          output: trivy-image-backend.txt
+          severity: CRITICAL,HIGH,MEDIUM,LOW
+          exit-code: "0"
+
+      - name: Trivy backend image gate (fixable Critical/High)
+        if: always() && steps.stack.outcome == 'success'
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: image
+          image-ref: basispulse/backend:1.0.0
+          scanners: vuln
+          format: table
+          output: trivy-image-backend-gate.txt
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - name: Trivy full simulator image report
+        if: always() && steps.stack.outcome == 'success'
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: image
+          image-ref: basispulse/sap-workload-sim:1.0.0
+          scanners: vuln
+          format: table
+          output: trivy-image-simulator.txt
+          severity: CRITICAL,HIGH,MEDIUM,LOW
+          exit-code: "0"
+
+      - name: Trivy simulator image gate (fixable Critical/High)
+        if: always() && steps.stack.outcome == 'success'
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: image
+          image-ref: basispulse/sap-workload-sim:1.0.0
+          scanners: vuln
+          format: table
+          output: trivy-image-simulator-gate.txt
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - name: Trivy full frontend image report
+        if: always() && steps.stack.outcome == 'success'
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: image
+          image-ref: basispulse/frontend:1.0.0
+          scanners: vuln
+          format: table
+          output: trivy-image-frontend.txt
+          severity: CRITICAL,HIGH,MEDIUM,LOW
+          exit-code: "0"
+
+      - name: Trivy frontend image gate (fixable Critical/High)
+        if: always() && steps.stack.outcome == 'success'
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: image
+          image-ref: basispulse/frontend:1.0.0
+          scanners: vuln
+          format: table
+          output: trivy-image-frontend-gate.txt
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - name: Upload container image scan reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: trivy-image-reports
+          path: trivy-image-*.txt
+          if-no-files-found: warn
+
+      - name: Verify backend and simulator file logs reach Loki with authenticity labels
+        if: always() && steps.stack.outcome == 'success'
+        run: bash scripts/linux/verify-observability.sh
+
+      - name: Verify simulator and PostgreSQL outage/recovery
+        if: always() && steps.stack.outcome == 'success'
+        env:
+          ADMIN_PASSWORD: CHANGE_ME_GENERATED_BY_SETUP
+        run: python tests/failure-injection/failure_injection.py --password "$ADMIN_PASSWORD" --docker
+
+      - name: Show Compose logs on failure
+        if: failure()
+        run: docker compose --env-file .env logs --no-color --tail=200
+
+      - name: Stop disposable CI stack and remove its volumes
+        if: always()
+        run: docker compose --env-file .env down -v --remove-orphans

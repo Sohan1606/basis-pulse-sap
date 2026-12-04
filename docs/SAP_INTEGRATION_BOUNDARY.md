@@ -20,7 +20,7 @@ This document is the authoritative statement of what in this project touches **r
 1. **Simulator**: `authenticity` is a hard-coded constant (`SIMULATED_SAP_ERP_WORKLOAD`) in `services/sap-workload-sim/app/main.py` - it cannot emit any other label.
 2. **Backend ingest** (`services/backend/app/routers/ingest.py`): any event carrying a SAP `transaction_code`/`error_code` with a non-simulated label is rejected with HTTP 422.
 3. **UI**: `AuthenticityBadge` renders simulated incidents with a distinct dashed purple badge; the Demo Lab warns on every card.
-4. **Monitoring**: Alloy tags the simulator container's logs with `authenticity="SIMULATED_SAP_ERP_WORKLOAD"` so even raw log queries keep the distinction.
+4. **Monitoring**: the simulator writes `sap-workload-sim.log`; Alloy tails that file and attaches `authenticity="SIMULATED_SAP_ERP_WORKLOAD"`. Backend logs are a separate `GENUINE_LOCAL_INFRA` stream. The runtime CI job queries Loki to verify both labels; the Docker socket is not used.
 5. **Tests**: `test_ingest_rejects_mislabeled_sap_event`, `test_prompt_injection_event_never_creates_action`.
 
 ## What genuinely integrates with SAP today

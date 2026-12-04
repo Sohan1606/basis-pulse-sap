@@ -20,7 +20,7 @@ Attackers considered: unauthenticated local/network clients hitting exposed port
 | SQL safety | SQLAlchemy ORM / parameterized `text()` only. |
 | Container security | Non-root users, read-only config mounts, healthchecks, resource limits, restart policies, no privileged mode, no Docker socket mounts at all, DB/Loki not published. |
 | Safe errors | Generic 500 body; 401/403/404/422 with non-leaking messages; failed logins audited without detail leakage. |
-| Dependency scanning | CI: bandit + Trivy (vuln/secret/misconfig) + ruff; reports uploaded as artifacts/SARIF. |
+| Dependency scanning | CI: Bandit + Ruff + Trivy filesystem and built-image scans. Full reports upload as SARIF/artifacts; fixable Critical/High findings fail CI. Unfixed advisories remain visible and must be reviewed in `docs/TRIVY_FINDINGS.md`. |
 | Audit trail | Every login, analysis, remediation (success/denied/error), demo injection/reset is written to `audit_events`. |
 
 ## Prompt-injection resistance (Test 9)

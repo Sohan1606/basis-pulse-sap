@@ -1,6 +1,6 @@
 <div align="center">
 
-# -- BasisPulse AI
+# BasisPulse AI
 
 ### AI-Powered SAP Operations & Infrastructure Intelligence Platform
 
@@ -9,7 +9,7 @@
 [![repo](https://img.shields.io/badge/GitHub-Sohan1606%2Fbasis--pulse--sap-black?logo=github)](https://github.com/Sohan1606/basis-pulse-sap)
 ![local-first](https://img.shields.io/badge/local--first-yes-green)
 ![cost](https://img.shields.io/badge/cost-%E2%82%B90-brightgreen)
-![tests](https://img.shields.io/badge/tests-33%20passed-success)
+[![CI](https://github.com/Sohan1606/basis-pulse-sap/actions/workflows/ci.yml/badge.svg)](https://github.com/Sohan1606/basis-pulse-sap/actions/workflows/ci.yml)
 ![license](https://img.shields.io/badge/license-MIT-blue)
 
 > A complete, working operations platform that runs **entirely on a laptop** - no cloud bills, no API keys, no SAP license - yet demonstrates the full lifecycle of modern SAP-style operations engineering: **monitor - investigate - diagnose - recover**.
@@ -29,22 +29,23 @@ Operations teams get flooded with SAP-style incidents - short dumps (ST22), fail
 3. **An optional local AI layer** (Ollama, `qwen2.5:3b`, on my RTX 4060) can enrich the RCA - with automatic fallback if it's off. Every report shows which engine produced it.
 4. **Guarded remediation:** only 5 allow-listed actions exist, they need an operator/admin role **and** an explicit approval click, and every action is recorded in an **audit trail** with before/after state. The AI can never execute anything.
 5. **A React + TypeScript dashboard** (8 pages, dark enterprise UI) shows live incidents, RCA, logs, infrastructure health, remediation and config - every number from a real API call.
-6. **Real observability:** Prometheus scrapes live `/metrics`, Grafana Alloy ships container logs to Loki, and Grafana OSS renders a provisioned dashboard - no hardcoded demo numbers.
+6. **Real observability:** Prometheus scrapes live `/metrics`; Grafana Alloy 1.22 starts after the backend and simulator, then tails their files from a shared read-only volume and ships them to Loki with explicit authenticity labels. The versioned volume avoids reusing a legacy root-owned log volume. No Docker socket is mounted.
 7. **Security built in:** JWT + bcrypt auth, RBAC (admin/operator/viewer), rate limiting, CORS restrictions, non-root containers, internal-only database, localhost-only ports, prompt-injection resistance tests, and CI that runs ruff + pytest + bandit + Trivy on every push.
 
-## Verified results (run on my HP OMEN 16, Windows 11)
+## Verification - run against the current commit
 
-| Check | Result |
-|---|---|
-| Docker Compose stack | 8/8 containers healthy |
-| Backend health | `status=ok, database=up` |
-| Automated tests | **33/33 passed** (unit + integration + security) |
-| Lint / security scan | ruff: clean, bandit: 0 issues |
-| Failure-injection harness | **10/10 PASS** (incl. simulator outage + recovery) |
-| Live demo | inject ST22 - incident (SIMULATED badge) - RCA (confidence 95%, runbook RB-ST22-MEMORY) - remediation 403 without approval / 200 with approval - viewer 403 - full audit trail |
-| Auth negative tests | no token - 401, wrong role - 403, mislabelled SAP event - 422 |
+This repository includes automated checks, but **a previous pass is not a result for a newer commit**. Use the live [GitHub Actions page](https://github.com/Sohan1606/basis-pulse-sap/actions) and rerun the local commands below when evaluating this version.
 
-Evidence (logs, API JSON, metrics, scans, screenshots) is in [`evidence/`](evidence/) in this repo.
+| Area | Verification command / workflow | Evidence produced |
+|---|---|---|
+| Python unit, API and security tests | `python -m pytest tests -v` or `scripts/windows/test.ps1` | current pytest output |
+| Lint and Python security | `ruff check services/backend services/sap-workload-sim tests`; `bandit -r services/backend/app services/sap-workload-sim/app` | current Ruff and Bandit reports |
+| Trivy dependency / secret / misconfiguration scan | GitHub Actions Trivy jobs | full filesystem and image reports; fixable Critical/High findings fail CI; see `docs/TRIVY_FINDINGS.md` for unfixed-finding policy |
+| Compose validation and builds | `docker compose --env-file .env config --quiet`; GitHub Actions compose job | validation and image build logs |
+| Runtime observability | GitHub Actions `runtime-observability` or `bash scripts/linux/verify-observability.sh` on Docker | checks that backend and simulator log files reach Loki with the intended authenticity labels |
+| Failure injection | Windows after `test.ps1`: `.venv-test\Scripts\python.exe tests\failure-injection\failure_injection.py --password <admin-password> --docker` | simulator outage, PostgreSQL outage/recovery, service health and incident persistence checks |
+
+The committed `evidence/` directory contains artifacts from the Windows run at its recorded timestamp. Refresh it after testing a newer commit; do not present older evidence as verification of new changes.
 
 ## Quick start (Windows PowerShell, 3 commands)
 
@@ -70,15 +71,15 @@ Operations teams drowning in SAP-style incidents (ST22 dumps, SM37 job failures,
 
 ## 2. Features
 
-- Real observability pipeline: **Prometheus** (metrics) + **Grafana Alloy -> Loki** (container logs) + **Grafana OSS** (provisioned dashboard)
+- Real observability pipeline: **Prometheus** (metrics) + **Grafana Alloy 1.22 -> Loki** (backend/simulator file logs, no Docker socket) + **Grafana OSS** (provisioned dashboard)
 - 14 REST endpoints with OpenAPI docs, JWT auth, RBAC (ADMIN/OPERATOR/VIEWER), rate limiting, audit trail
 - SAP-style **workload simulator** with 9 injectable scenarios (ST22 x3, SM37, SM58, HANA memory, DB connectivity, service availability, prompt-injection probe) - always labelled `SIMULATED_SAP_ERP_WORKLOAD`
 - **3-layer intelligence:** deterministic rule engine -> optional local Ollama (`qwen2.5:3b`) -> automatic fallback; inference method always displayed
 - **Guarded remediation:** allow-listed actions only, explicit approval, before/after state, audit events
 - React + TypeScript dashboard: 8 pages, dark enterprise UI, every value from a live endpoint
-- 33 automated tests (unit/integration/security) that run **without Docker**; separate failure-injection harness for container-fault tests
-- DevSecOps CI: ruff -> pytest -> bandit -> Trivy -> compose validation -> image builds
-- 8 PowerShell + 3 bash automation scripts
+- Automated unit/integration/security tests that run **without Docker**; separate failure-injection harness for simulator and PostgreSQL outage/recovery
+- DevSecOps CI: Ruff -> pytest -> Bandit -> Trivy filesystem and image scans -> Compose validation/build -> runtime Loki and failure-injection checks
+- 9 PowerShell + 3 bash automation scripts
 
 ## 3. Architecture
 
@@ -107,9 +108,9 @@ Full detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Security model: [docs
 |---|---|
 | Backend | Python 3.12, FastAPI, SQLAlchemy 2, Alembic, Pydantic, PyJWT, bcrypt, slowapi, prometheus-client, httpx |
 | Simulator | Python 3.12, FastAPI, prometheus-client |
-| Frontend | React 18, TypeScript, Vite, react-router, axios, recharts, lucide-react, nginx |
+| Frontend | React 18, TypeScript, Vite, React Router 7, axios, recharts, lucide-react, nginx-unprivileged 1.31.7 |
 | Data | PostgreSQL 16 (volume `pgdata`, no published port) |
-| Observability | Prometheus 2.55, Loki 3.3, Grafana Alloy 1.6 (Promtail EOL Mar 2026), Grafana OSS 11.4 |
+| Observability | Prometheus 2.55, Loki 3.3, Grafana Alloy 1.22 (file-based app logs; no Docker socket), Grafana OSS 11.4, nginx-unprivileged 1.31.7 |
 | AI (optional) | Ollama native on Windows, `qwen2.5:3b` (fits 8 GB VRAM) |
 | Automation | PowerShell 5.1+ scripts, bash scripts, Makefile, GitHub Actions |
 
@@ -121,7 +122,7 @@ All dependencies pinned; everything free/open-source; **no paid APIs, no credit 
 basis-pulse-sap/
 --- README.md  LICENSE  .gitignore  .env.example  pyproject.toml  pytest.ini
 --- docker-compose.yml  Makefile
---- scripts/windows/   preflight setup start stop test reset-demo collect-evidence push-github (.ps1)
+--- scripts/windows/   preflight setup start stop test reset-demo collect-evidence push-github enable-ai (.ps1)
 --- scripts/linux/     preflight.sh  ssh-audit.sh  system-audit.sh
 --- services/backend/  FastAPI app + Alembic + Dockerfile + requirements.txt
 --- services/sap-workload-sim/  simulator + Dockerfile
@@ -129,9 +130,9 @@ basis-pulse-sap/
 --- monitoring/        alloy/ loki/ prometheus/ grafana/ (provisioning + dashboard)
 --- tests/             unit/ integration/ security/ failure-injection/
 --- .github/workflows/ ci.yml
---- docs/              ARCHITECTURE SECURITY SAP_INTEGRATION_BOUNDARY
+--- docs/              ARCHITECTURE SECURITY SAP_INTEGRATION_BOUNDARY TRIVY_FINDINGS
 -                      QUESTION_4_CLOUD_PROVISIONING_EVIDENCE TROUBLESHOOTING_LOG
--                      TECHNICAL_DECISIONS R3_TECHNICAL_DEFENCE SUBMISSION_EVIDENCE_CHECKLIST
+-                      TECHNICAL_DECISIONS R3_TECHNICAL_DEFENCE SUBMISSION_EVIDENCE_CHECKLIST SCREENSHOTS_GUIDE
 --- evidence/          logs/ screenshots/ security-scans/ (populated at runtime)
 ```
 
@@ -166,8 +167,12 @@ cd .\basis-pulse-sap
 # 6. Run the test suite (pytest + ruff + bandit; no Docker needed)
 .\scripts\windows\test.ps1
 
-# 7. Failure-injection demos (with the stack running)
-python tests\failure-injection\failure_injection.py --password "<BASISPULSE_ADMIN_PASSWORD from .env>" --docker
+# 7. Failure-injection demos (with the stack running; test.ps1 created .venv-test)
+$adminLine = Get-Content .env | Where-Object { $_.StartsWith("BASISPULSE_ADMIN_PASSWORD=") } | Select-Object -First 1
+if (-not $adminLine) { throw "BASISPULSE_ADMIN_PASSWORD is missing from .env." }
+$adminPassword = $adminLine.Substring($adminLine.IndexOf("=") + 1)
+& .\.venv-test\Scripts\python.exe tests\failure-injection\failure_injection.py --password $adminPassword --docker
+if ($LASTEXITCODE -ne 0) { throw "Failure-injection checks failed." }
 #    or click "Inject scenario" in the dashboard's Controlled Demo Lab
 
 # 8. Optional local AI (Layer 2): install Ollama on Windows, pull the model MANUALLY, enable, restart
@@ -229,7 +234,7 @@ Then run any incident analysis - the RCA report will show `inference_method: OLL
 python -m pytest tests -v            # if you already have a venv with requirements installed
 ```
 
-Tests 1-10 mapped in `tests/failure-injection/README.md`. Current results in this build environment: **32 passed**, ruff clean, bandit: no issues. Docker-dependent tests (4, 5, 10) run via the failure-injection harness on your machine.
+The current suite contains 33 unit/integration/security tests. The Docker failure-injection harness checks simulator and PostgreSQL outage/recovery and incident persistence. The Actions runtime job starts the complete stack and verifies Loki receives backend and simulated workload logs with correct authenticity labels. Check the current Actions run and regenerate local evidence for the commit under review; older results are not proof for new code.
 
 ## 10. GitHub push (exact commands)
 
@@ -251,7 +256,7 @@ See [docs/TROUBLESHOOTING_LOG.md](docs/TROUBLESHOOTING_LOG.md) - includes real i
 
 ## 12. Screenshots to capture (manually, for submission)
 
-1. `preflight.ps1` OK output  2. `start.ps1` service table + URLs  3. Login page  4. Operations Overview with real numbers  5. Demo Lab inject -> Incident appears with **SIMULATED** badge  6. Investigation page with RCA + inference method  7. Remediation approval + audit trail  8. Grafana dashboard (Prometheus panels + Loki logs)  9. `docker compose ps` all healthy  10. pytest output `32 passed`
+1. `preflight.ps1` output  2. `start.ps1` service table + URLs  3. `docker compose ps`  4. Operations Overview with real numbers  5. Demo Lab inject -> Incident appears with **SIMULATED** badge  6. Investigation page with RCA + inference method  7. Remediation approval + audit trail  8. Grafana dashboard with Prometheus panels + Loki logs  9. Current pytest/Ruff/Bandit output. See `docs/SCREENSHOTS_GUIDE.md` for filenames; login screenshot is intentionally omitted.
 
 ## 13. Known limitations
 
@@ -276,7 +281,8 @@ Everything the assessment asks to see, and where it lives:
 | Submission evidence checklist (maps outputs to requirements) | [docs/SUBMISSION_EVIDENCE_CHECKLIST.md](docs/SUBMISSION_EVIDENCE_CHECKLIST.md) |
 | Screenshot capture guide | [docs/SCREENSHOTS_GUIDE.md](docs/SCREENSHOTS_GUIDE.md) |
 | Optional local AI layer (Ollama, one command) | [docs/AI_LAYER.md](docs/AI_LAYER.md) + `scripts/windows/enable-ai.ps1` |
-| Runtime evidence (docker ps, health JSON, metrics, API dumps, bandit/ruff, screenshots) | `evidence/logs/`, `evidence/security-scans/`, `evidence/screenshots/` (gitignored, submitted as a folder next to this repo) |
+| Runtime evidence (docker ps, health JSON, metrics, API dumps, Bandit/Ruff, screenshots) | `evidence/logs/`, `evidence/security-scans/`, `evidence/screenshots/` (attach the folder separately; refresh for the commit being submitted) |
+| Trivy review | [docs/TRIVY_FINDINGS.md](docs/TRIVY_FINDINGS.md) records scan scope, fixed findings, and what remains to verify |
 
 ## 15. License
 

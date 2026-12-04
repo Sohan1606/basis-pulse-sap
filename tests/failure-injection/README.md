@@ -1,20 +1,41 @@
-# Failure-injection tests (Tests 2-5)
+# Failure-injection tests
 
-These exercise fault handling against the **running** stack (they need Docker):
+The API/unit/security suite runs without Docker (`python -m pytest tests -v`). The additional harness requires the Compose stack running from the repository root and `.env` populated.
 
-| Test | How to run | Expected |
-|------|-----------|----------|
-| 2 - Simulated ST22 dump | `python tests/failure-injection/failure_injection.py --password <admin> ` or Demo Lab button / `POST /api/v1/demo/scenarios/st22_tsv_tnew` | Labelled SIMULATED event ingested -> incident -> RCA with runbook RB-ST22-MEMORY |
-| 3 - SM37 job failure | scenario `sm37_job_failed` | Incident with severity MAJOR, runbook RB-SM37-JOB |
-| 4 - Simulator container down | `docker compose stop sap-workload-sim` | Backend stays healthy; on `docker compose start sap-workload-sim` it recovers; outage visible in logs/metrics. Run with `--docker` flag for automation. |
-| 5 - Database outage | `docker compose stop db` | `/api/v1/health` reports `database: down` / status `degraded`; `docker compose start db` restores; no data loss (volume persists - Test 10) |
-| 10 - Persistence | inject incident -> `docker compose restart backend` -> incident still listed | Data survives restarts via the `pgdata` volume |
+## Automated harness
 
-Automated API-level portion:
+Run `scripts/windows/test.ps1` first. It creates `.venv-test` and installs the pinned dependencies, including `httpx`, so the harness does not depend on packages installed in system Python.
 
 ```powershell
-python tests/failure-injection/failure_injection.py --password "<BASISPULSE_ADMIN_PASSWORD from .env>" --docker
+$adminLine = Get-Content .env | Where-Object { $_.StartsWith("BASISPULSE_ADMIN_PASSWORD=") } | Select-Object -First 1
+if (-not $adminLine) { throw "BASISPULSE_ADMIN_PASSWORD is missing from .env." }
+$adminPassword = $adminLine.Substring($adminLine.IndexOf("=") + 1)
+& .\.venv-test\Scripts\python.exe tests\failure-injection\failure_injection.py --password $adminPassword --docker
+if ($LASTEXITCODE -ne 0) { throw "Failure-injection checks failed." }
 ```
 
-The harness writes `tests/failure-injection/last-run.json`. Do not fabricate
-results - only paste real output into evidence.
+The harness prints every check as `[PASS]` or `[FAIL]` and writes `tests/failure-injection/last-run.json` (ignored by Git). It does not delete volumes or user data. Its `finally` block attempts to start the simulator and PostgreSQL even if a check fails.
+
+## Checks performed with `--docker`
+
+| Check | Fault/action | Verification |
+|---|---|---|
+| Authentication | Login and protected route without a token | login is 200; missing token is 401 |
+| Scenario injection | Inject simulated ST22 and SM37 events | API says `emitted=true`; incidents and RCA can be queried |
+| Guarded remediation | Execute `VERIFY_DB` with admin approval | HTTP 200 and `EXECUTED` status |
+| Simulator outage | Stop simulator container | backend remains available and database remains up |
+| Simulator recovery | Restart simulator | Docker health becomes `healthy`; a new scenario is emitted through its API |
+| PostgreSQL outage | Stop the DB container briefly | backend health endpoint remains reachable and reports `database: down` |
+| PostgreSQL recovery | Start the same DB container and volume | DB health is `healthy`; backend reports `database: up` |
+| Persistence | Fetch the pre-outage incident by ID | incident still exists after DB recovery; `pgdata` preserved it |
+
+## Alloy -> Loki runtime proof
+
+GitHub Actions runs `scripts/linux/verify-observability.sh` against a fresh disposable stack. It checks backend and simulator file sinks, injects a simulated event, and queries Loki to verify:
+
+- backend stream `authenticity="GENUINE_LOCAL_INFRA"`
+- simulator stream `authenticity="SIMULATED_SAP_ERP_WORKLOAD"`
+
+Alloy reads the shared `applogs` volume read-only. The Docker socket is not mounted into any container.
+
+For a manual run on the Windows laptop, use the PowerShell failure-injection command above after starting the Compose stack. Don't label checks as passed until you have their actual terminal output.

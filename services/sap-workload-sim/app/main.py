@@ -12,6 +12,7 @@ import logging
 import os
 import socket
 from datetime import UTC, datetime
+from logging.handlers import RotatingFileHandler
 from typing import Any
 
 import httpx
@@ -21,14 +22,24 @@ from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, generate_late
 from pydantic import BaseModel, Field
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s [sap-workload-sim] %(message)s")
-# File sink on the shared applogs volume (Alloy tails it; no Docker socket used)
-try:
-    _fh = logging.FileHandler("/var/log/basispulse/sap-workload-sim.log")
-    _fh.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
-    logging.getLogger().addHandler(_fh)
-except OSError:
-    pass
 logger = logging.getLogger("sap-workload-sim")
+
+
+def _configure_file_logging(path: str | None) -> bool:
+    if not path:
+        return False
+    try:
+        os.umask(0o007)
+        handler = RotatingFileHandler(path, maxBytes=10_000_000, backupCount=3, encoding="utf-8")
+        handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+        logging.getLogger().addHandler(handler)
+        return True
+    except OSError as exc:
+        logger.error("Cannot initialize simulator log file %s: %s", path, exc)
+        return False
+
+
+LOG_FILE_READY = _configure_file_logging(os.getenv("SIM_LOG_FILE"))
 
 BACKEND_URL = os.getenv("SIM_BACKEND_URL", "http://backend:8000")
 INGEST_SECRET = os.getenv("SIM_INGEST_SECRET", "dev-ingest-secret-change-me")
@@ -187,6 +198,7 @@ def health():
         "status": "ok",
         "service": "sap-workload-sim",
         "authenticity": AUTH,
+        "log_file": "ready" if LOG_FILE_READY else "console_only",
         "active_faults": sorted(active_faults),
         "time": datetime.now(UTC),
     }

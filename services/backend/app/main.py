@@ -6,9 +6,11 @@ In Docker:            uvicorn app.main:app --host 0.0.0.0 --port 8000
 from __future__ import annotations
 
 import logging
+import os
 import time
 from contextlib import asynccontextmanager
 from datetime import UTC
+from logging.handlers import RotatingFileHandler
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -29,15 +31,24 @@ from app.security import hash_password
 
 settings = get_settings()
 logging.basicConfig(level=getattr(logging, settings.log_level.upper(), logging.INFO))
-# Also append to a file on the shared applogs volume so Alloy can ship logs to
-# Loki without any Docker socket access. Falls back silently if not writable.
-try:
-    _fh = logging.FileHandler("/var/log/basispulse/backend.log")
-    _fh.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s"))
-    logging.getLogger().addHandler(_fh)
-except OSError:
-    pass
 logger = logging.getLogger("basispulse.backend")
+
+
+def _configure_file_logging(path: str | None) -> bool:
+    if not path:
+        return False
+    try:
+        os.umask(0o007)
+        handler = RotatingFileHandler(path, maxBytes=10_000_000, backupCount=3, encoding="utf-8")
+        handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s"))
+        logging.getLogger().addHandler(handler)
+        return True
+    except OSError as exc:
+        logger.error("Cannot initialize backend log file %s: %s", path, exc)
+        return False
+
+
+LOG_FILE_READY = _configure_file_logging(os.getenv("BASISPULSE_LOG_FILE"))
 
 
 @asynccontextmanager
@@ -152,6 +163,7 @@ def health():
         "version": "1.0.0",
         "time": datetime.now(UTC),
         "database": db_status,
+        "logging": {"file_sink": "ready" if LOG_FILE_READY else "console_only"},
         "ai": {
             "enabled": settings.ai_enabled,
             "available": ollama_available(),

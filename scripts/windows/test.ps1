@@ -23,9 +23,13 @@ $venv = Join-Path $root ".venv-test"
 if (-not (Test-Path $venv)) {
     Write-Host "Creating test virtualenv at .venv-test ..."
     & $python.Source -m venv $venv
-    & (Join-Path $venv "Scripts/python.exe") -m pip install -q -r services/backend/requirements.txt 2>&1 | Select-Object -Last 2
+    if ($LASTEXITCODE -ne 0) { Write-Host "Virtualenv creation failed." -ForegroundColor Red; exit $LASTEXITCODE }
 }
 $py = Join-Path $venv "Scripts/python.exe"
+Write-Host "Installing/updating pinned test dependencies..."
+& $py -m pip install -q -r services/backend/requirements.txt
+$installExit = $LASTEXITCODE
+if ($installExit -ne 0) { Write-Host "Dependency installation failed (exit $installExit)." -ForegroundColor Red; exit $installExit }
 
 Write-Host ""
 Write-Host "--- pytest (unit + integration + security) ---" -ForegroundColor Cyan

@@ -16,12 +16,20 @@ Format per entry:
 
 ---
 
+## [2026-12-04] - Backend restart loop: chmod denied on the application log volume
+- Symptom: backend repeatedly restarted while database, simulator, and frontend were running.
+- Error message: `chmod: changing permissions of '/var/log/basispulse': Operation not permitted`.
+- Diagnostic commands: `docker compose --env-file .env ps` and `docker compose --env-file .env logs --no-color --tail=150 backend`.
+- Root cause: the backend entrypoint tried to change permissions on the shared volume as non-root; the Compose dependency graph did not guarantee that the backend initialized the volume before Alloy mounted it.
+- Fix: remove the runtime `chmod`, make Alloy wait until the simulator (and therefore backend) has started, and use a versioned physical volume name so the root-owned legacy volume is not reused.
+- Verification: pending rerun of the local Compose stack and the log-to-Loki verifier; do not claim this fix passed until those checks complete.
+
 ## [2026-12-04 12:10 UTC] - GitHub Actions failing on every push (Trivy + compose jobs)
 - Symptom: all workflow runs "failure"; backend test job passed, Trivy and compose-and-build jobs failed.
 - Root causes found via GitHub API: (1) `aquasecurity/trivy-action@0.28.0` tag does not exist (only `v0.28.0`+), so the action could not resolve; (2) compose validation ran without any env file present; (3) bandit step used `|| true`, masking failures; (4) `test.ps1` ignored bandit's exit code.
-- Fixes: pin Trivy to `@v0.36.0` with `exit-code: "0"` (report-only, SARIF still uploaded); CI now does `cp .env.example .env` before `docker compose config`; bandit runs without suppression; test.ps1 fails on any non-zero of pytest/ruff/bandit.
-- Also hardened per review: Alloy bumped to v1.22.0 and the Docker socket mount was REMOVED entirely - backend/sim now write to a shared `applogs` volume and Alloy tails the files read-only.
-- Verification: 33/33 pytest, ruff clean, bandit 0 issues locally; compose YAML parses; no `docker.sock` in any service; CI green on next push.
+- Fixes in the current review patch: use Node 24-compatible official action majors and CodeQL v4; validate Compose after creating `.env`; run Bandit without suppressing exit codes; make `test.ps1` fail on pytest, Ruff, or Bandit failures; report all Trivy severities and gate fixable Critical/High. Add disposable full-stack runtime checks for Alloy/Loki labels and simulator/PostgreSQL outage recovery.
+- Security/runtime changes: Alloy v1.22.0; no Docker socket mount; backend/simulator write separate files to a shared group-writable `applogs` volume and Alloy reads it read-only. Update vulnerable dependency pins and use nginx-unprivileged.
+- Verification status: unit suite, Ruff, Bandit, frontend build, source Trivy scan, and Alloy config validation were run in the development workspace. This environment has no Docker daemon and no GitHub credentials, so the Compose runtime job and new Actions run still require verification after the patch is pushed. Do not treat the earlier CI run as validation of this revision.
 
 ## [2026-12-04 08:40 UTC] - Alloy crash-loop: "unrecognized attribute name tail_from_end"
 - Symptom: `basispulse-alloy` Restarting (1); `docker logs` shows `/etc/alloy/config.alloy:56:3: unrecognized attribute name "tail_from_end"`.
@@ -69,7 +77,7 @@ Format per entry:
 - Diagnostic commands: pytest `test_full_incident_lifecycle` traceback.
 - Root cause: `AuditEvent.detail` is a `Text` column but a raw dict was passed in `remediation.py`.
 - Fix: `json.dumps(...)` around the detail payloads in `remediation.py`.
-- Verification: `32 passed`.
+- Verification at that historical build step: `32 passed`; the current test count is tracked by the checked-out test suite and must be rerun for each release.
 
 ## [2026-12-04 07:44 UTC] - Ingest accepted a dict payload incorrectly serialized
 - Symptom: `AttributeError: 'dict' object has no attribute 'model_dump_json'`.
@@ -87,6 +95,6 @@ Format per entry:
 | Backend container restarts in a loop | DB not ready / wrong `POSTGRES_PASSWORD` | `docker compose --env-file .env logs backend` |
 | Port 8000/8080/3000 busy | another app on the port | `scripts/windows/preflight.ps1` shows the PID |
 | Grafana shows "datasource not found" | provisioning mount path wrong | `docker compose logs grafana` |
-| No logs in Loki | Alloy socket mount or compose project label filter | `docker compose logs alloy` |
+| No logs in Loki | Check app file-sink health, shared-volume GID/mode, and Alloy source status | `docker compose exec backend ls -l /var/log/basispulse; docker compose logs alloy` |
 | AI shows DETERMINISTIC_FALLBACK though enabled | Ollama not running on Windows host or model not pulled | `ollama list`; `ollama pull qwen2.5:3b` |
 | 401 on dashboard APIs | token expired | re-login |

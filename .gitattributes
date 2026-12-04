@@ -1,0 +1,2 @@
+# Keep shell scripts runnable from Windows checkouts and WSL.
+*.sh text eol=lf

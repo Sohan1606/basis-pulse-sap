@@ -28,6 +28,9 @@ evidence/security-scans/*
 node_modules/
 dist/
 build/
+*.tsbuildinfo
+services/frontend/vite.config.js
+services/frontend/vite.config.d.ts
 *.log
 
 # Docker
@@ -41,3 +44,4 @@ Thumbs.db
 
 # Test artifacts
 tests/.test-results/
+tests/failure-injection/last-run.json

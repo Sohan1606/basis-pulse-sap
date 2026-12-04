@@ -2,6 +2,9 @@
 # BasisPulse AI - backend image. Non-root, slim, health-checked.
 FROM python:3.12-slim-bookworm AS base
 
+# Apply current Debian security updates at build time. CI scans the built image.
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
+
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1
@@ -9,7 +12,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 # Non-root user
 RUN groupadd -g 10001 basispulse && \
     useradd -u 10001 -g 10001 -m -s /usr/sbin/nologin basispulse && \
-    mkdir -p /var/log/basispulse && chown basispulse:basispulse /var/log/basispulse
+    install -d -o 10001 -g 10001 -m 2770 /var/log/basispulse
 
 WORKDIR /app
 
@@ -29,4 +32,4 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=4).status==200 else 1)"
 
 # Apply Alembic migrations, then start uvicorn
-CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+CMD ["sh", "-c", "umask 0007 && alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"]
