@@ -1,14 +1,66 @@
-# BasisPulse AI
+<div align="center">
 
-**AI-Powered SAP Operations and Infrastructure Intelligence Platform**
+# -- BasisPulse AI
 
-> **Monitor. Investigate. Diagnose. Recover.**
+### AI-Powered SAP Operations & Infrastructure Intelligence Platform
 
-BasisPulse AI is a **local-first, -0-cost** operations platform that monitors hybrid SAP-style infrastructure, ingests operational events, classifies and correlates incidents with a **deterministic rule engine** (plus **optional local Ollama AI**), produces structured **root-cause analysis**, and executes **guarded, approval-based remediation** - with authenticity labels that always separate *genuine local infrastructure telemetry* from *simulated SAP ERP workloads*.
+**Monitor. Investigate. Diagnose. Recover.**
 
-- **GitHub repo:** `basis-pulse-sap` (e.g. `https://github.com/Sohan1606/basis-pulse-sap`)
-- **ZIP:** `basis-pulse-sap.zip` -> extracts to `basis-pulse-sap/`
-- **Built for:** Windows 11 (HP OMEN 16, i7-14650HX, RTX 4060 8 GB, 16 GB RAM) + WSL2 Ubuntu 24.04 + Docker Desktop
+[![repo](https://img.shields.io/badge/GitHub-Sohan1606%2Fbasis--pulse--sap-black?logo=github)](https://github.com/Sohan1606/basis-pulse-sap)
+![local-first](https://img.shields.io/badge/local--first-yes-green)
+![cost](https://img.shields.io/badge/cost-%E2%82%B90-brightgreen)
+![tests](https://img.shields.io/badge/tests-33%20passed-success)
+![license](https://img.shields.io/badge/license-MIT-blue)
+
+> A complete, working operations platform that runs **entirely on a laptop** - no cloud bills, no API keys, no SAP license - yet demonstrates the full lifecycle of modern SAP-style operations engineering: **monitor - investigate - diagnose - recover**.
+
+</div>
+
+---
+
+## What I built (plain language)
+
+Operations teams get flooded with SAP-style incidents - short dumps (ST22), failed background jobs (SM37), blocked RFC queues (SM58), HANA memory errors. Cloud AIOps tools solve this, but they cost money and send your logs to someone else's servers.
+
+**BasisPulse AI is my answer:** a professional, local-first platform that does the whole job on my own machine:
+
+1. **A simulator** generates realistic SAP-style incidents (clearly labelled `SIMULATED` - never fake-claimed as a real SAP system).
+2. **A FastAPI backend + PostgreSQL** ingests the events, classifies them with a deterministic rule engine, correlates related incidents, and writes a structured **root-cause analysis report** with runbook steps.
+3. **An optional local AI layer** (Ollama, `qwen2.5:3b`, on my RTX 4060) can enrich the RCA - with automatic fallback if it's off. Every report shows which engine produced it.
+4. **Guarded remediation:** only 5 allow-listed actions exist, they need an operator/admin role **and** an explicit approval click, and every action is recorded in an **audit trail** with before/after state. The AI can never execute anything.
+5. **A React + TypeScript dashboard** (8 pages, dark enterprise UI) shows live incidents, RCA, logs, infrastructure health, remediation and config - every number from a real API call.
+6. **Real observability:** Prometheus scrapes live `/metrics`, Grafana Alloy ships container logs to Loki, and Grafana OSS renders a provisioned dashboard - no hardcoded demo numbers.
+7. **Security built in:** JWT + bcrypt auth, RBAC (admin/operator/viewer), rate limiting, CORS restrictions, non-root containers, internal-only database, localhost-only ports, prompt-injection resistance tests, and CI that runs ruff + pytest + bandit + Trivy on every push.
+
+## Verified results (run on my HP OMEN 16, Windows 11)
+
+| Check | Result |
+|---|---|
+| Docker Compose stack | 8/8 containers healthy |
+| Backend health | `status=ok, database=up` |
+| Automated tests | **33/33 passed** (unit + integration + security) |
+| Lint / security scan | ruff: clean, bandit: 0 issues |
+| Failure-injection harness | **10/10 PASS** (incl. simulator outage + recovery) |
+| Live demo | inject ST22 - incident (SIMULATED badge) - RCA (confidence 95%, runbook RB-ST22-MEMORY) - remediation 403 without approval / 200 with approval - viewer 403 - full audit trail |
+| Auth negative tests | no token - 401, wrong role - 403, mislabelled SAP event - 422 |
+
+Evidence (logs, API JSON, metrics, scans, screenshots) is in [`evidence/`](evidence/) in this repo.
+
+## Quick start (Windows PowerShell, 3 commands)
+
+```powershell
+.\scripts\windows\preflight.ps1   # check prerequisites (Windows 11, WSL2, Docker Desktop, Git)
+.\scripts\windows\setup.ps1       # generate .env secrets (printed once - save them)
+.\scripts\windows\start.ps1       # build + start all 8 services, prints URLs
+# Dashboard: http://localhost:8080  (admin + password from setup)  |  API docs: http://localhost:8000/api/v1/docs
+# Grafana:   http://localhost:3000  |  Prometheus: http://localhost:9090
+```
+
+Then: **Controlled Demo Lab - Inject `st22_tsv_tnew` - open the incident - Run RCA analysis - Remediation & Audit - approve VERIFY_DB**.
+
+- Repo: `https://github.com/Sohan1606/basis-pulse-sap`
+- ZIP deliverable: `basis-pulse-sap.zip` (extracts to `basis-pulse-sap/`)
+- Built for: Windows 11 + WSL2 Ubuntu 24.04 + Docker Desktop (developed on HP OMEN 16, i7-14650HX, RTX 4060 8 GB, 16 GB RAM)
 
 ---
 
@@ -24,7 +76,7 @@ Operations teams drowning in SAP-style incidents (ST22 dumps, SM37 job failures,
 - **3-layer intelligence:** deterministic rule engine -> optional local Ollama (`qwen2.5:3b`) -> automatic fallback; inference method always displayed
 - **Guarded remediation:** allow-listed actions only, explicit approval, before/after state, audit events
 - React + TypeScript dashboard: 8 pages, dark enterprise UI, every value from a live endpoint
-- 32 automated tests (unit/integration/security) that run **without Docker**; separate failure-injection harness for container-fault tests
+- 33 automated tests (unit/integration/security) that run **without Docker**; separate failure-injection harness for container-fault tests
 - DevSecOps CI: ruff -> pytest -> bandit -> Trivy -> compose validation -> image builds
 - 8 PowerShell + 3 bash automation scripts
 
@@ -179,7 +231,7 @@ python -m pytest tests -v            # if you already have a venv with requireme
 
 Tests 1-10 mapped in `tests/failure-injection/README.md`. Current results in this build environment: **32 passed**, ruff clean, bandit: no issues. Docker-dependent tests (4, 5, 10) run via the failure-injection harness on your machine.
 
-## 9. GitHub push (exact commands)
+## 10. GitHub push (exact commands)
 
 ```powershell
 cd basis-pulse-sap
@@ -193,21 +245,39 @@ cd basis-pulse-sap
 #   5. Verify: https://github.com/Sohan1606/basis-pulse-sap  and  git ls-remote origin
 ```
 
-## 10. Troubleshooting
+## 11. Troubleshooting
 
 See [docs/TROUBLESHOOTING_LOG.md](docs/TROUBLESHOOTING_LOG.md) - includes real issues hit during this build (mount shadowing of `/api/v1/health`, duplicate index, audit dict binding) plus a runtime symptom table.
 
-## 11. Screenshots to capture (manually, for submission)
+## 12. Screenshots to capture (manually, for submission)
 
 1. `preflight.ps1` OK output  2. `start.ps1` service table + URLs  3. Login page  4. Operations Overview with real numbers  5. Demo Lab inject -> Incident appears with **SIMULATED** badge  6. Investigation page with RCA + inference method  7. Remediation approval + audit trail  8. Grafana dashboard (Prometheus panels + Loki logs)  9. `docker compose ps` all healthy  10. pytest output `32 passed`
 
-## 12. Known limitations
+## 13. Known limitations
 
 - No genuine SAP connectivity (-0 constraint); all SAP-style events are explicitly simulated - see `docs/SAP_INTEGRATION_BOUNDARY.md`.
 - Ollama layer optional/off by default; deterministic engine is the default.
 - Single-replica rate limiting (in-memory per IP).
 - Frontend ships one JS chunk (~660 kB min); code-splitting is future work.
 
-## 13. License
+## 14. Assessment evidence & honesty statements (for the VEGAH review)
+
+Everything the assessment asks to see, and where it lives:
+
+| Item | Location |
+|---|---|
+| Question 4 - cloud provisioning evidence (honest: Render/Vercel app deployments from previous projects vs. SAP workload provisioning; what evidence to collect; why local != SAP provisioning) | [docs/QUESTION_4_CLOUD_PROVISIONING_EVIDENCE.md](docs/QUESTION_4_CLOUD_PROVISIONING_EVIDENCE.md) + your real Render/Vercel URLs, deploy logs and screenshots from previous projects (attach separately) |
+| Genuine vs simulated SAP boundary (nothing here is a real SAP system; all SAP-style events are labelled SIMULATED_SAP_ERP_WORKLOAD) | [docs/SAP_INTEGRATION_BOUNDARY.md](docs/SAP_INTEGRATION_BOUNDARY.md) |
+| Architecture (Mermaid diagram) | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
+| Security controls | [docs/SECURITY.md](docs/SECURITY.md) |
+| Technical decisions | [docs/TECHNICAL_DECISIONS.md](docs/TECHNICAL_DECISIONS.md) |
+| Viva / R3 technical defence prep | [docs/R3_TECHNICAL_DEFENCE.md](docs/R3_TECHNICAL_DEFENCE.md) |
+| Real troubleshooting log (issues actually hit during the build) | [docs/TROUBLESHOOTING_LOG.md](docs/TROUBLESHOOTING_LOG.md) |
+| Submission evidence checklist (maps outputs to requirements) | [docs/SUBMISSION_EVIDENCE_CHECKLIST.md](docs/SUBMISSION_EVIDENCE_CHECKLIST.md) |
+| Screenshot capture guide | [docs/SCREENSHOTS_GUIDE.md](docs/SCREENSHOTS_GUIDE.md) |
+| Optional local AI layer (Ollama, one command) | [docs/AI_LAYER.md](docs/AI_LAYER.md) + `scripts/windows/enable-ai.ps1` |
+| Runtime evidence (docker ps, health JSON, metrics, API dumps, bandit/ruff, screenshots) | `evidence/logs/`, `evidence/security-scans/`, `evidence/screenshots/` (gitignored, submitted as a folder next to this repo) |
+
+## 15. License
 
 MIT - see [LICENSE](LICENSE).
