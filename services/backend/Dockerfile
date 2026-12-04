@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# BasisPulse AI — backend image. Non-root, slim, health-checked.
+# BasisPulse AI - backend image. Non-root, slim, health-checked.
 FROM python:3.12-slim-bookworm AS base
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -8,7 +8,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 # Non-root user
 RUN groupadd -g 10001 basispulse && \
-    useradd -u 10001 -g 10001 -m -s /usr/sbin/nologin basispulse
+    useradd -u 10001 -g 10001 -m -s /usr/sbin/nologin basispulse && \
+    mkdir -p /var/log/basispulse && chown basispulse:basispulse /var/log/basispulse
 
 WORKDIR /app
 

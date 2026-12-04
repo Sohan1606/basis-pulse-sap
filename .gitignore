@@ -41,4 +41,3 @@ Thumbs.db
 
 # Test artifacts
 tests/.test-results/
-tests/failure-injection/last-run.json

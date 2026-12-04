@@ -1,57 +1,51 @@
-// Grafana Alloy configuration for BasisPulse AI.
-// Alloy (successor of Promtail, which reached EOL in March 2026) collects:
-//   1. Docker container logs (read-only socket; Alloy is infra, not an app)
-//   2. Prometheus metrics are scraped by Prometheus itself (see prometheus.yml)
-// and ships logs to Loki with authenticity labels preserved.
+// Grafana Alloy configuration for BasisPulse AI (v1.22).
+// Alloy (successor of Promtail, which reached EOL in March 2026) tails the
+// APPLICATION log files from a shared read-only volume. The Docker socket is
+// NOT used anywhere in this stack.
+//
+// backend and the simulator each append JSON-ish lines to
+// /var/log/basispulse/<service>.log; Alloy derives labels from the filename.
 
-// --- Docker container log discovery --------------------------------------
-discovery.docker "containers" {
-  host             = "unix:///var/run/docker.sock"
-  refresh_interval = "10s"
-  filter {
-    name   = "label"
-    values = ["com.docker.compose.project=basispulse"]
-  }
-}
-
-// Relabel container metadata into Loki labels
-discovery.relabel "containers" {
+// Derive labels from the log file path: /var/log/basispulse/<service>.log
+discovery.relabel "applogs" {
   targets = []
 
   rule {
-    source_labels = ["__meta_docker_container_name"]
-    regex         = "/(.*)"
-    target_label  = "container"
-  }
-  rule {
-    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    source_labels = ["__path__"]
+    regex         = "/var/log/basispulse/(.*)\\.log"
     target_label  = "service"
   }
   rule {
-    source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
-    target_label  = "project"
+    source_labels = ["__path__"]
+    regex         = "/var/log/basispulse/(.*)\\.log"
+    target_label  = "container"
+  }
+  rule {
+    target_label = "project"
+    replacement  = "basispulse"
   }
   // The simulator always labels its own output SIMULATED_SAP_ERP_WORKLOAD in
-  // the log line itself; we additionally tag the whole container so a
-  // simulated event can never be queried as genuine telemetry.
+  // the log line itself; we additionally tag the whole stream so a simulated
+  // event can never be queried as genuine telemetry.
   rule {
-    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
-    regex         = "sap-workload-sim"
+    source_labels = ["__path__"]
+    regex         = "/var/log/basispulse/sap-workload-sim\\.log"
     target_label  = "authenticity"
     replacement   = "SIMULATED_SAP_ERP_WORKLOAD"
   }
   rule {
-    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
-    regex         = "(backend|db|frontend|grafana|prometheus|loki|alloy)"
+    source_labels = ["__path__"]
+    regex         = "/var/log/basispulse/(backend|db|frontend|grafana|prometheus|loki|alloy)\\.log"
     target_label  = "authenticity"
     replacement   = "GENUINE_LOCAL_INFRA"
   }
 }
 
-loki.source.docker "containers" {
-  host          = "unix:///var/run/docker.sock"
-  targets       = discovery.docker.containers.targets
-  relabel_rules = discovery.relabel.containers.rules
+loki.source.file "applogs" {
+  targets    = [{
+    __path__ = "/var/log/basispulse/*.log"
+  }]
+  relabel_rules = discovery.relabel.applogs.rules
   forward_to    = [loki.write.local.receiver]
 }
 

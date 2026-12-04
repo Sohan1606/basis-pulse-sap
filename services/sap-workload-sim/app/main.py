@@ -1,4 +1,4 @@
-"""sap-workload-sim — synthetic SAP-style workload event generator.
+"""sap-workload-sim - synthetic SAP-style workload event generator.
 
 EVERY event produced here is explicitly labelled SIMULATED_SAP_ERP_WORKLOAD.
 This service does not connect to, and does not impersonate, any real SAP
@@ -21,6 +21,13 @@ from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, generate_late
 from pydantic import BaseModel, Field
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s [sap-workload-sim] %(message)s")
+# File sink on the shared applogs volume (Alloy tails it; no Docker socket used)
+try:
+    _fh = logging.FileHandler("/var/log/basispulse/sap-workload-sim.log")
+    _fh.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+    logging.getLogger().addHandler(_fh)
+except OSError:
+    pass
 logger = logging.getLogger("sap-workload-sim")
 
 BACKEND_URL = os.getenv("SIM_BACKEND_URL", "http://backend:8000")
@@ -37,7 +44,7 @@ HOST = socket.gethostname()
 
 SCENARIOS: dict[str, dict[str, Any]] = {
     "st22_tsv_tnew": {
-        "label": "ST22 short dump — TSV_TNEW_PAGE_ALLOC_FAILED",
+        "label": "ST22 short dump - TSV_TNEW_PAGE_ALLOC_FAILED",
         "severity": "CRITICAL",
         "transaction_code": "ST22",
         "error_code": "TSV_TNEW_PAGE_ALLOC_FAILED",
@@ -48,7 +55,7 @@ SCENARIOS: dict[str, dict[str, Any]] = {
         ),
     },
     "st22_timeout": {
-        "label": "ST22 short dump — TIME_OUT",
+        "label": "ST22 short dump - TIME_OUT",
         "severity": "MAJOR",
         "transaction_code": "ST22",
         "error_code": "TIME_OUT",
@@ -58,7 +65,7 @@ SCENARIOS: dict[str, dict[str, Any]] = {
         ),
     },
     "st22_dbsql": {
-        "label": "ST22 short dump — DBSQL_SQL_ERROR",
+        "label": "ST22 short dump - DBSQL_SQL_ERROR",
         "severity": "CRITICAL",
         "transaction_code": "ST22",
         "error_code": "DBSQL_SQL_ERROR",
@@ -142,7 +149,7 @@ class InjectResponse(BaseModel):
     event_id: str | None = None
 
 
-app = FastAPI(title="BasisPulse AI — SAP Workload Simulator (SIMULATED)", version="1.0.0")
+app = FastAPI(title="BasisPulse AI - SAP Workload Simulator (SIMULATED)", version="1.0.0")
 
 
 def verify_internal(x_internal_secret: str | None) -> None:
@@ -245,7 +252,7 @@ async def startup_loop():
 def root():
     return {
         "service": "sap-workload-sim",
-        "warning": "ALL output of this service is SIMULATED_SAP_ERP_WORKLOAD — not a real SAP system.",
+        "warning": "ALL output of this service is SIMULATED_SAP_ERP_WORKLOAD - not a real SAP system.",
         "scenarios": "/scenarios",
         "health": "/health",
     }

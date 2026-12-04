@@ -53,6 +53,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    volumes:
+      - applogs:/var/log/basispulse
     networks: [basispulse_app, basispulse_mon]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=4).status==200 else 1)"]
@@ -80,6 +82,8 @@ services:
       SIM_INGEST_SECRET: ${INGEST_SECRET:?set in .env}
       SIM_INTERNAL_SECRET: ${SIM_INTERNAL_SECRET:?set in .env}
       SIM_SCENARIO_INTERVAL_SECONDS: ${SIM_SCENARIO_INTERVAL_SECONDS:-45}
+    volumes:
+      - applogs:/var/log/basispulse
     depends_on:
       backend:
         condition: service_started
@@ -174,16 +178,16 @@ services:
 
   # --------------------------------------------------------------- alloy
   # Grafana Alloy (Promtail reached EOL in March 2026 - Alloy is its successor).
-  # Collects container logs via the Docker socket (read-only, Alloy is
-  # infrastructure, NOT an application container) and ships them to Loki.
+  # Collects APPLICATION log files from a shared read-only volume - the Docker
+  # socket is NOT mounted into ANY container in this stack.
   alloy:
-    image: grafana/alloy:v1.6.1
+    image: grafana/alloy:v1.22.0
     container_name: basispulse-alloy
     restart: unless-stopped
     command: ["run", "/etc/alloy/config.alloy", "--server.http.listen-addr=0.0.0.0:12345", "--storage.path=/var/lib/alloy/data"]
     volumes:
       - ./monitoring/alloy/config.alloy:/etc/alloy/config.alloy:ro
-      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - applogs:/var/log/basispulse:ro
       - alloydata:/var/lib/alloy/data
     networks: [basispulse_mon]
     depends_on: [loki]
@@ -227,6 +231,7 @@ services:
 
 volumes:
   pgdata:
+  applogs:
   promdata:
   lokidata:
   alloydata:

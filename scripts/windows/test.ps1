@@ -44,5 +44,5 @@ $banditExit = $LASTEXITCODE
 
 Write-Host ""
 Write-Host "=== Results: pytest=$pytestExit ruff=$ruffExit bandit=$banditExit ===" -ForegroundColor $(if ($pytestExit -eq 0 -and $ruffExit -eq 0 -and $banditExit -eq 0) { "Green" } else { "Red" })
-if ($pytestExit -ne 0 -or $ruffExit -ne 0) { exit 1 }
+if ($pytestExit -ne 0 -or $ruffExit -ne 0 -or $banditExit -ne 0) { exit 1 }
 exit 0

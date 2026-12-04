@@ -1,4 +1,4 @@
-"""BasisPulse AI backend — FastAPI application entrypoint.
+"""BasisPulse AI backend - FastAPI application entrypoint.
 
 Run locally (tests):  uvicorn app.main:app --reload
 In Docker:            uvicorn app.main:app --host 0.0.0.0 --port 8000
@@ -29,6 +29,14 @@ from app.security import hash_password
 
 settings = get_settings()
 logging.basicConfig(level=getattr(logging, settings.log_level.upper(), logging.INFO))
+# Also append to a file on the shared applogs volume so Alloy can ship logs to
+# Loki without any Docker socket access. Falls back silently if not writable.
+try:
+    _fh = logging.FileHandler("/var/log/basispulse/backend.log")
+    _fh.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s"))
+    logging.getLogger().addHandler(_fh)
+except OSError:
+    pass
 logger = logging.getLogger("basispulse.backend")
 
 
@@ -67,7 +75,7 @@ def _seed_users(db) -> None:
 
 
 app = FastAPI(
-    title="BasisPulse AI — Backend API",
+    title="BasisPulse AI - Backend API",
     description="AI-assisted SAP-style infrastructure monitoring, RCA and guarded remediation.",
     version="1.0.0",
     lifespan=lifespan,

@@ -2,7 +2,7 @@
 # BasisPulse AI - GitHub Actions CI (DevSecOps pipeline)
 # Lint (ruff) -> unit/integration/security tests (pytest) -> bandit ->
 # Trivy filesystem scan -> compose config validation -> image builds.
-# Uses pinned major versions of official actions.
+# Uses pinned versions of official actions.
 # ============================================================================
 name: BasisPulse AI CI
 
@@ -38,13 +38,14 @@ jobs:
       - name: Pytest (unit + integration + security, sqlite)
         run: python -m pytest tests -v
 
-      - name: Bandit security scan
-        run: bandit -r services/backend/app services/sap-workload-sim/app -f txt -o evidence-bandit.txt || true
+      - name: Bandit security scan (fails the job on findings)
+        run: bandit -r services/backend/app services/sap-workload-sim/app -f txt -o bandit-report.txt
       - name: Upload bandit report
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: bandit-report
-          path: evidence-bandit.txt
+          path: bandit-report.txt
 
   trivy-scan:
     name: Trivy filesystem scan (vuln + secret + misconfig)
@@ -52,7 +53,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Trivy scan
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: "fs"
           scan-ref: "."
@@ -60,7 +61,10 @@ jobs:
           format: "sarif"
           output: "trivy-results.sarif"
           severity: "CRITICAL,HIGH,MEDIUM"
+          # do not fail the build on findings; they are reported to the Security tab
+          exit-code: "0"
       - name: Upload Trivy SARIF to GitHub Security tab
+        if: always()
         uses: github/codeql-action/upload-sarif@v3
         with:
           sarif_file: trivy-results.sarif
@@ -70,8 +74,10 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - name: Create CI env file from example
+        run: cp .env.example .env
       - name: Validate docker-compose.yml
-        run: docker compose -f docker-compose.yml --env-file .env.example config --quiet
+        run: docker compose config --quiet
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
       - name: Build backend image

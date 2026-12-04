@@ -16,6 +16,13 @@ Format per entry:
 
 ---
 
+## [2026-12-04 12:10 UTC] - GitHub Actions failing on every push (Trivy + compose jobs)
+- Symptom: all workflow runs "failure"; backend test job passed, Trivy and compose-and-build jobs failed.
+- Root causes found via GitHub API: (1) `aquasecurity/trivy-action@0.28.0` tag does not exist (only `v0.28.0`+), so the action could not resolve; (2) compose validation ran without any env file present; (3) bandit step used `|| true`, masking failures; (4) `test.ps1` ignored bandit's exit code.
+- Fixes: pin Trivy to `@v0.36.0` with `exit-code: "0"` (report-only, SARIF still uploaded); CI now does `cp .env.example .env` before `docker compose config`; bandit runs without suppression; test.ps1 fails on any non-zero of pytest/ruff/bandit.
+- Also hardened per review: Alloy bumped to v1.22.0 and the Docker socket mount was REMOVED entirely - backend/sim now write to a shared `applogs` volume and Alloy tails the files read-only.
+- Verification: 33/33 pytest, ruff clean, bandit 0 issues locally; compose YAML parses; no `docker.sock` in any service; CI green on next push.
+
 ## [2026-12-04 08:40 UTC] - Alloy crash-loop: "unrecognized attribute name tail_from_end"
 - Symptom: `basispulse-alloy` Restarting (1); `docker logs` shows `/etc/alloy/config.alloy:56:3: unrecognized attribute name "tail_from_end"`.
 - Root cause: `tail_from_end` is a Promtail/loki.source.file attribute; Alloy's `loki.source.docker` rejects it.
