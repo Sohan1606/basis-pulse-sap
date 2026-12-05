@@ -45,7 +45,7 @@ flowchart TB
 | `services/frontend` | React + TypeScript + Vite dashboard (8 pages). Every value comes from a live backend endpoint. Dark enterprise UI. |
 | PostgreSQL 16 | Users, log events, incidents, runbooks, RCA reports, remediation actions, audit events. Persistent volume `pgdata`. Internal network only. |
 | Prometheus | Scrapes real `/metrics` from backend and simulator. |
-| Grafana Alloy 1.22 | Starts after the backend and simulator, then tails their files from the shared `applogs` volume (mounted read-only in Alloy) and sends labelled streams to Loki. This lets the non-root app image initialize volume ownership before the reader mounts it. No Docker socket is mounted. |
+| Grafana Alloy 1.22 | Waits for healthy backend and simulator file-sink checks before tailing their files from the shared `applogs` volume (mounted read-only in Alloy) and sending labelled streams to Loki. This ensures the fixed-path files exist before Alloy evaluates its sources. No Docker socket is mounted. |
 | Loki | Log storage/query. Reachable only inside the monitoring network. |
 | Grafana OSS | Provisioned datasources (Prometheus, Loki) + provisioned dashboard. Localhost-bound admin UI with generated password. |
 

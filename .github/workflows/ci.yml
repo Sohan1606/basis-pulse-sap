@@ -57,6 +57,7 @@ jobs:
       - name: Trivy full report (Critical through Low)
         uses: aquasecurity/trivy-action@v0.36.0
         with:
+          version: v0.77.0
           scan-type: fs
           scan-ref: .
           scanners: vuln,secret,misconfig
@@ -74,7 +75,7 @@ jobs:
       - name: Set up Trivy CLI for development dependency scan
         uses: aquasecurity/setup-trivy@v0.3.1
         with:
-          version: 0.77.0
+          version: v0.77.0
 
       - name: Trivy report including npm development dependencies
         run: trivy fs --include-dev-deps --scanners vuln --severity CRITICAL,HIGH,MEDIUM,LOW --format sarif --output trivy-dev-results.sarif --exit-code 0 .
@@ -92,6 +93,7 @@ jobs:
       - name: Trivy filesystem release gate (fixable Critical/High)
         uses: aquasecurity/trivy-action@v0.36.0
         with:
+          version: v0.77.0
           scan-type: fs
           scan-ref: .
           scanners: vuln,secret,misconfig
@@ -185,6 +187,7 @@ jobs:
         if: steps.stack.outcome == 'success'
         uses: aquasecurity/trivy-action@v0.36.0
         with:
+          version: v0.77.0
           scan-type: image
           image-ref: basispulse/backend:1.0.0
           scanners: vuln
@@ -197,6 +200,7 @@ jobs:
         if: always() && steps.stack.outcome == 'success'
         uses: aquasecurity/trivy-action@v0.36.0
         with:
+          version: v0.77.0
           scan-type: image
           image-ref: basispulse/backend:1.0.0
           scanners: vuln
@@ -210,6 +214,7 @@ jobs:
         if: always() && steps.stack.outcome == 'success'
         uses: aquasecurity/trivy-action@v0.36.0
         with:
+          version: v0.77.0
           scan-type: image
           image-ref: basispulse/sap-workload-sim:1.0.0
           scanners: vuln
@@ -222,6 +227,7 @@ jobs:
         if: always() && steps.stack.outcome == 'success'
         uses: aquasecurity/trivy-action@v0.36.0
         with:
+          version: v0.77.0
           scan-type: image
           image-ref: basispulse/sap-workload-sim:1.0.0
           scanners: vuln
@@ -235,6 +241,7 @@ jobs:
         if: always() && steps.stack.outcome == 'success'
         uses: aquasecurity/trivy-action@v0.36.0
         with:
+          version: v0.77.0
           scan-type: image
           image-ref: basispulse/frontend:1.0.0
           scanners: vuln
@@ -247,6 +254,7 @@ jobs:
         if: always() && steps.stack.outcome == 'success'
         uses: aquasecurity/trivy-action@v0.36.0
         with:
+          version: v0.77.0
           scan-type: image
           image-ref: basispulse/frontend:1.0.0
           scanners: vuln

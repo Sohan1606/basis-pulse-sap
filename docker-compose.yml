@@ -58,7 +58,7 @@ services:
       - applogs:/var/log/basispulse
     networks: [basispulse_app, basispulse_mon]
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=4).status==200 else 1)"]
+      test: ["CMD", "python", "-c", "import json,urllib.request,sys; d=json.load(urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=4)); sys.exit(0 if d.get('database') == 'up' and d.get('logging', {}).get('file_sink') == 'ready' else 1)"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -88,10 +88,10 @@ services:
       - applogs:/var/log/basispulse
     depends_on:
       backend:
-        condition: service_started
+        condition: service_healthy
     networks: [basispulse_app, basispulse_mon]
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=4).status==200 else 1)"]
+      test: ["CMD", "python", "-c", "import json,urllib.request,sys; d=json.load(urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=4)); sys.exit(0 if d.get('status') == 'ok' and d.get('log_file') == 'ready' else 1)"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -193,13 +193,15 @@ services:
       - applogs:/var/log/basispulse:ro
       - alloydata:/var/lib/alloy/data
     networks: [basispulse_mon]
-    # Wait for the app writers to start so the shared volume is initialized
-    # from the backend image's non-root UID/GID/mode before Alloy mounts it.
+    # Wait for healthy app writers so their log files exist before Alloy
+    # evaluates the fixed-path file sources.
     depends_on:
       loki:
-        condition: service_started
+        condition: service_healthy
+      backend:
+        condition: service_healthy
       sap-workload-sim:
-        condition: service_started
+        condition: service_healthy
     deploy:
       resources:
         limits:

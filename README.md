@@ -29,7 +29,7 @@ Operations teams get flooded with SAP-style incidents - short dumps (ST22), fail
 3. **An optional local AI layer** (Ollama, `qwen2.5:3b`, on my RTX 4060) can enrich the RCA - with automatic fallback if it's off. Every report shows which engine produced it.
 4. **Guarded remediation:** only 5 allow-listed actions exist, they need an operator/admin role **and** an explicit approval click, and every action is recorded in an **audit trail** with before/after state. The AI can never execute anything.
 5. **A React + TypeScript dashboard** (8 pages, dark enterprise UI) shows live incidents, RCA, logs, infrastructure health, remediation and config - every number from a real API call.
-6. **Real observability:** Prometheus scrapes live `/metrics`; Grafana Alloy 1.22 starts after the backend and simulator, then tails their files from a shared read-only volume and ships them to Loki with explicit authenticity labels. The versioned volume avoids reusing a legacy root-owned log volume. No Docker socket is mounted.
+6. **Real observability:** Prometheus scrapes live `/metrics`; Grafana Alloy 1.22 waits for healthy backend and simulator file sinks before tailing their files from a shared read-only volume and shipping them to Loki with explicit authenticity labels. The versioned volume avoids reusing a legacy root-owned log volume. No Docker socket is mounted.
 7. **Security built in:** JWT + bcrypt auth, RBAC (admin/operator/viewer), rate limiting, CORS restrictions, non-root containers, internal-only database, localhost-only ports, prompt-injection resistance tests, and CI that runs ruff + pytest + bandit + Trivy on every push.
 
 ## Verification - run against the current commit

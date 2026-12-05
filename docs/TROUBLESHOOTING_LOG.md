@@ -21,8 +21,16 @@ Format per entry:
 - Error message: `chmod: changing permissions of '/var/log/basispulse': Operation not permitted`.
 - Diagnostic commands: `docker compose --env-file .env ps` and `docker compose --env-file .env logs --no-color --tail=150 backend`.
 - Root cause: the backend entrypoint tried to change permissions on the shared volume as non-root; the Compose dependency graph did not guarantee that the backend initialized the volume before Alloy mounted it.
-- Fix: remove the runtime `chmod`, make Alloy wait until the simulator (and therefore backend) has started, and use a versioned physical volume name so the root-owned legacy volume is not reused.
-- Verification: pending rerun of the local Compose stack and the log-to-Loki verifier; do not claim this fix passed until those checks complete.
+- Fix: remove the runtime `chmod`, make backend and simulator healthchecks require ready file sinks, make Alloy wait for those healthy services before evaluating fixed-path sources, and use a versioned physical volume name so the root-owned legacy volume is not reused.
+- Verification: the local Windows Compose stack is healthy; the runtime verifier found both Loki authenticity streams, and the failure-injection harness passed simulator/PostgreSQL recovery and incident-persistence checks. GitHub Actions run #10 still failed to find the backend Loki stream; inspect its Alloy logs before claiming CI verification.
+
+## [2026-12-04 22:07 UTC] - GitHub Actions run #10: Trivy setup, Starlette image gates, and Alloy startup race
+- Symptom: backend tests and Compose image builds passed, but the Trivy and runtime-observability jobs failed on commit `74bd997`.
+- Trivy errors: `setup-trivy` could not find tag `0.77.0` because the release tag is `v0.77.0`; `trivy-action@v0.36.0` defaulted to Trivy 0.70.0 and found three fixable High Starlette advisories in each Python image.
+- Starlette findings: CVE-2025-62727 (fixed in 0.49.1), CVE-2026-48818 (fixed in 1.1.0), and CVE-2026-54283 (fixed in 1.3.1), all on Starlette 0.41.3.
+- Alloy error: CI logs showed `loki.source.file` failing to stat both fixed paths because the files did not exist when Alloy evaluated its config. `service_started` allowed Alloy to start before the application file sinks were initialized.
+- Fix in the current follow-up: use Trivy `v0.77.0`, upgrade FastAPI to 0.165.1 and pin Starlette 1.10.0; require backend and simulator healthchecks to confirm their file sinks are ready before Alloy starts.
+- Verification: fresh local Trivy 0.77.0 filesystem and development-dependency scans reported zero findings; 33 pytest tests, Ruff, Bandit, local image builds, the Loki verifier, and failure-injection tests passed with the updated dependencies. The rebuilt Compose stack and next GitHub Actions run still require verification.
 
 ## [2026-12-04 12:10 UTC] - GitHub Actions failing on every push (Trivy + compose jobs)
 - Symptom: all workflow runs "failure"; backend test job passed, Trivy and compose-and-build jobs failed.

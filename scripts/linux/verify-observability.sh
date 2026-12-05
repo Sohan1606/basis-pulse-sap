@@ -10,6 +10,12 @@ fail() {
   exit 1
 }
 
+for cmd in curl docker jq awk seq; do
+  command -v "$cmd" >/dev/null 2>&1 || fail "required command not found: $cmd"
+done
+docker info >/dev/null 2>&1 || fail 'Docker API is not accessible; enable Docker Desktop WSL integration and use sudo if needed'
+docker compose version >/dev/null 2>&1 || fail 'Docker Compose plugin is unavailable in this shell'
+
 printf '%s\n' '=== BasisPulse AI runtime observability verification ==='
 
 ready=0
