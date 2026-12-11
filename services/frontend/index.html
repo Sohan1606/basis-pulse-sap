@@ -1,14 +1,294 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="BasisPulse AI — AI-Powered SAP Operations and Infrastructure Intelligence Platform. Monitor. Investigate. Diagnose. Recover." />
-    <title>BasisPulse AI — SAP Operations & Infrastructure Intelligence</title>
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛰️</text></svg>" />
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BasisPulse AI — SAP Operations &amp; Infrastructure Intelligence</title>
+<meta name="description" content="AI-powered SAP operations platform. Monitor, investigate, diagnose, recover — entirely on a laptop.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23101010'/%3E%3Cpath fill='%23ff8a3d' d='M12 12h5a3 3 0 0 1 0 6H8v4H4z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sometype+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#101010;--mid:#2f2b27;--crt:#4a2410;--accent:#ff8a3d;--text:#f2ede6;--dim:rgba(242,237,230,.72);--line:rgba(242,237,230,.2);--pad:clamp(18px,2.2vw,34px);--small:max(10.5px,.86vw)}
+*{box-sizing:border-box;margin:0;padding:0}
+html.lenis,html.lenis body{height:auto}
+.lenis.lenis-smooth{scroll-behavior:auto!important}
+.lenis.lenis-stopped{overflow:clip}
+body{overflow-x:clip;background:var(--bg);color:var(--text);font-family:'Sometype Mono',ui-monospace,monospace;-webkit-font-smoothing:antialiased;text-transform:uppercase}
+a{color:inherit;text-decoration:none}
+button,input,select,textarea{font:inherit;background:transparent;border:none;color:inherit}
+.w{display:inline-block;white-space:nowrap}
+.c{display:inline-block;white-space:pre;opacity:0}
+
+/* loader */
+#loader{position:fixed;inset:0;z-index:100;background:var(--bg);display:grid;place-items:center;transition:opacity .8s power2.inOut,transform 1.4s power4.in}
+#loader .lblock{min-width:min(420px,78vw);text-align:left;opacity:0}
+#loader .lrow{display:flex;justify-content:space-between;margin-bottom:12px}
+#loader .lname{font-weight:700;font-size:1.25em;letter-spacing:-.02em}
+#loader .lpct{font-weight:700;color:var(--accent)}
+#loader .lbar{display:grid;grid-template-columns:repeat(25,1fr);gap:3px;height:12px;margin-bottom:12px}
+#loader .lseg{background:var(--accent);transform:skewX(-18deg);opacity:0}
+#loader .lword{color:var(--dim);font-size:var(--small);letter-spacing:.04em}
+
+/* nav */
+nav{position:fixed;inset:0 auto 0 0;z-index:50;padding:0 var(--pad);display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
+.nav-left,.nav-right{pointer-events:auto;display:flex;flex-direction:column;align-items:flex-start;margin-top:16px}
+.nav-brand{font-weight:700;font-size:clamp(20px,1.85vw,27px);letter-spacing:-.045em;line-height:1;display:block}
+.nav-tag{font-size:max(8.5px,.68vw);line-height:1.35;letter-spacing:.04em;border-left:1px solid var(--line);padding-left:22px;max-width:260px}
+.nav-menu{position:absolute;left:50%;transform:translateX(-50%);top:0;width:clamp(108px,8.2vw,118px);height:48px;background:var(--bg);border:1px solid var(--line);border-top:none;border-radius:0 0 10px 10px;display:flex;align-items:center;justify-content:center;gap:10px;pointer-events:auto;cursor:pointer}
+.burger{display:flex;flex-direction:column;gap:2px}
+.burger span{width:9px;height:1px;background:var(--text)}
+.nav-right{font-size:var(--small);letter-spacing:.04em;padding-top:22px}
+.nav-user{font-size:var(--small);letter-spacing:.04em;padding-top:22px;color:var(--dim)}
+
+/* pill */
+.pill{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:45;height:50px;padding:0 26px;gap:18px;background:var(--bg);border:1px solid var(--line);border-radius:12px;display:flex;align-items:center;font-size:var(--small);letter-spacing:.04em;pointer-events:none}
+.pill .c{opacity:0}
+.pill a{margin-left:8px;color:var(--dim)}
+.pill a:hover{color:var(--accent)}
+
+/* cursor bubble */
+#cursor{position:fixed;z-index:90;pointer-events:none;padding:9px 14px;gap:10px;background:rgba(16,16,16,.82);backdrop-filter:blur(6px);border:1px solid rgba(255,138,61,.7);border-radius:12px;font-size:var(--small);letter-spacing:.06em;opacity:0;scale:.6;transform-origin:0 0;transition:opacity .35s,transform .45s cubic-bezier(.2,.9,.25,1.2)}
+#cursor.show{opacity:1;scale:1}
+.dot{width:6px;height:6px;background:var(--accent);border-radius:50%;box-shadow:0 0 10px var(--accent)}
+
+/* home header */
+.home-header{position:fixed;inset:0;z-index:30;overflow:hidden;background:#0b0908}
+.loop-wrap{position:absolute;inset:0}
+.loop-wrap video{width:100%;height:100%;object-fit:cover;display:block}
+.loop-wrap::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,8,7,.72)0%,rgba(10,8,7,.25)42%,rgba(10,8,7,0)60%),linear-gradient(0deg,rgba(10,8,7,.85)0%,rgba(10,8,7,0)30%),linear-gradient(180deg,rgba(10,8,7,.7)0%,rgba(10,8,7,0)18%);pointer-events:none}
+.grain{position:absolute;inset:-50%;opacity:.07;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");animation:grain 1s steps(6) infinite}
+@keyframes grain{0%{transform:translate(0,0)}20%{transform:translate(-4%,3%)}40%{transform:translate(3%,-5%)}60%{transform:translate(-6%,-2%)}80%{transform:translate(5%,4%)}100%{transform:translate(0,0)}}
+.boot{position:absolute;font-size:max(7px,19px);line-height:1.62;color:#ffc48a;letter-spacing:.01em;white-space:pre;text-shadow:0 0 6px rgba(255,120,40,.85),0 0 18px rgba(255,90,20,.45);text-transform:none;pointer-events:none}
+.click-layer{position:absolute;inset:0;z-index:4;cursor:pointer}
+h1{position:absolute;left:0;right:0;top:calc(58px+3.6vw);font-size:8.4vw;line-height:.94;letter-spacing:-.055em;color:var(--text);z-index:6}
+h1 .line{display:block;padding-left:calc(var(--pad)+.2vw)}
+.corner{position:absolute;right:calc(var(--pad)+12px);bottom:calc(86px+1.6vw);font-size:var(--small);line-height:1.45;letter-spacing:.04em;text-align:right;max-width:30em;z-index:6}
+.skip{position:absolute;left:var(--pad);bottom:44px;font-size:var(--small);z-index:6;cursor:pointer;position:relative}
+.skip::after{content:"";position:absolute;left:50%;bottom:-5px;width:calc(100%+40px);height:1px;background:rgba(242,237,230,.5);transform:translateX(-50%)}
+.hair{position:absolute;left:0;right:0;bottom:39px;height:1px;background:var(--line);z-index:5}
+.dive-wrap{position:absolute;inset:0;z-index:5;opacity:0;background:#140602;display:flex;flex-direction:column}
+.shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,8,7,.72)0%,rgba(10,8,7,.25)42%,rgba(10,8,7,0)60%),linear-gradient(0deg,rgba(10,8,7,.85)0%,rgba(10,8,7,0)30%),linear-gradient(180deg,rgba(10,8,7,.7)0%,rgba(10,8,7,0)18%);pointer-events:none}
+.dive-wrap video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+#return-video{display:none}
+
+/* app shell */
+#app{position:relative;z-index:10;padding-top:70px;min-height:100vh}
+.section{padding:0 var(--pad);margin-bottom:60px}
+.section h2{font-weight:700;font-size:clamp(24px,4vw,40px);line-height:.9;letter-spacing:-.04em;margin-bottom:24px}
+.section h2 .c{opacity:0}
+.card{background:var(--mid);border:1px solid var(--line);border-radius:10px;padding:24px;margin-bottom:20px}
+.card h3{font-size:clamp(14px,1.2vw,18px);letter-spacing:.03em;margin-bottom:12px;color:var(--accent)}
+.mono{font-family:'Sometype Mono',ui-monospace,monospace;font-size:var(--small);color:var(--dim);letter-spacing:.04em}
+
+/* metrics grid */
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:16px;margin-bottom:30px}
+.metric{background:var(--mid);border:1px solid var(--line);border-radius:10px;padding:20px}
+.metric .val{font-weight:700;font-size:clamp(20px,3vw,32px);letter-spacing:-.04em;color:var(--accent)}
+.metric .lbl{font-size:var(--small);color:var(--dim);margin-top:6px;letter-spacing:.03em}
+
+/* table */
+table{width:100%;border-collapse:collapse;font-size:var(--small);letter-spacing:.02em;margin-top:16px}
+th,td{border:1px solid var(--line);padding:10px 12px;text-align:left}
+th{background:var(--bg);color:var(--accent);font-weight:500}
+tr:nth-child(even){background:rgba(242,237,230,.03)}
+.sev-critical{color:#c0392b;font-weight:700}.sev-high{color:#e67e22;font-weight:700}.sev-medium{color:#f1c40f}.sev-warning{color:#2ecc71}
+.st-open{color:#e67e22}.st-closed{color:#2ecc71}.st-analyzed{color:#f1c40f}
+
+/* forms */
+label{font-size:var(--small);letter-spacing:.03em;color:var(--dim);display:block;margin-bottom:6px}
+input[type=text],input[type=password],select{width:100%;padding:10px 14px;background:var(--bg);border:1px solid var(--line);border-radius:6px;font-size:var(--small);letter-spacing:.02em}
+.btn{display:inline-block;padding:10px 20px;background:var(--accent);color:#101010;border-radius:6px;font-weight:700;font-size:var(--small);letter-spacing:.03em;cursor:pointer}
+.btn:hover{background:#ffa666}
+.btn-ghost{background:transparent;border:1px solid var(--line);color:var(--text)}
+.btn-ghost:hover{border-color:var(--accent);color:var(--accent)}
+.btn-danger{background:#c0392b;color:#fff}
+.btn-sm{padding:6px 12px;font-size:max(9px,.75vw)}
+
+/* alerts */
+.alert{padding:12px 16px;border-radius:6px;margin:12px 0;font-size:var(--small)}
+.alert-error{background:rgba(192,57,43,.15);border:1px solid rgba(192,57,43,.4);color:#c0392b}
+.alert-ok{background:rgba(46,204,113,.15);border:1px solid rgba(46,204,113,.4);color:#2ecc71}
+.hidden{display:none}
+
+/* 3D */
+#scene{position:relative;width:100%;height:340px;margin:24px 0;background:#200a02;border:1px solid var(--line);border-radius:8px}
+
+/* credits */
+.credits{background:var(--bg);padding:clamp(60px,8vw,120px) 0 120px;overflow:hidden;border-top:1px solid var(--line)}
+.credits h2{text-align:center;font-size:7vw;line-height:.9;letter-spacing:-.05em;margin-bottom:30px}
+.marquee{margin:clamp(28px,3vw,44px) var(--pad) 0;height:46px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);overflow:hidden;position:relative}
+.marquee .track{display:flex;white-space:nowrap;position:absolute;top:0;left:0;height:100%;align-items:center;will-change:transform}
+.marquee .item{font-size:clamp(12px,1.18vw,17px);letter-spacing:.16em;padding:0 2.3vw;color:var(--text)}
+.marquee .item .slash{opacity:.6}
+
+/* mobile */
+@media (max-width:990px){
+.nav-tag,.nav-right{display:none}
+.pill{height:44px;gap:14px}
+.section{padding:0 16px}
+.metrics{grid-template-columns:repeat(2,1fr)}
+}
+@media (max-width:560px){
+.metrics{grid-template-columns:1fr}
+}
+
+/* reduced motion */
+@media (prefers-reduced-motion:reduce){
+.grain,.c{animation:none!important;opacity:1!important}
+}
+</style>
+</head>
+<body>
+<div id="loader">
+  <div class="lblock">
+    <div class="lrow"><span class="lname">BASISPULSE</span><span class="lpct">0%</span></div>
+    <div class="lbar"><div class="lseg"></div><div class="lseg"></div><div class="lseg"></div><div class="lseg"></div><div class="lseg"></div><div class="lseg"></div><div class="lseg"></div><div class="lseg"></div><div class="lseg"></div><div class="lseg"></div><div class="lseg"></div><div class="lseg"></div><div class="lseg"></div><div class="lseg"></div><div class="lseg"></div><div class="lseg"></div><div class="lseg"></div><div class="lseg"></div><div class="lseg"></div><div class="lseg"></div><div class="lseg"></div><div class="lseg"></div><div class="lseg"></div><div class="lseg"></div><div class="lseg"></div></div>
+    <div class="lword" id="lword">BOOTING ...</div>
+  </div>
+</div>
+
+<nav>
+  <div class="nav-left">
+    <span class="nav-brand" data-decode="BASISPULSE AI" data-stagger="0.04">BASISPULSE AI</span>
+    <span class="nav-tag" data-decode="SAP OPERATIONS<br>&amp; INFRASTRUCTURE INTELLIGENCE" data-stagger="0.0125">SAP OPERATIONS<br>&amp; INFRASTRUCTURE INTELLIGENCE</span>
+  </div>
+  <div class="nav-menu" id="menu" aria-label="Menu">
+    <div class="burger"><span></span><span></span><span></span></div>
+    <span class="nav-word" data-decode="MENU" data-stagger="0.04">MENU</span>
+  </div>
+  <div class="nav-right">
+    <span class="nav-user" id="nav-user" data-decode="SIGN IN →" data-stagger="0.03">SIGN IN →</span>
+  </div>
+</nav>
+
+<div class="pill">
+  <span data-decode="LOCAL-FIRST SAP OPS:" data-stagger="0.0125">LOCAL-FIRST SAP OPS:</span>
+  <a href="#/overview" data-cursor-bubble-text="OVERVIEW DASHBOARD"><svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"><path d="M3 3l11 11M14 3l-11 11"/></svg></a>
+  <a href="#/incidents" data-cursor-bubble-text="INCIDENTS"><svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"><path d="M6 4l5 3-5 3z"/></svg></a>
+  <a href="#/demo" data-cursor-bubble-text="DEMO LAB"><svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12h4a1 1 0 0 0 1-1v-4M4 16l3.5-2.5L7 12"/></svg></a>
+</div>
+
+<div id="cursor"><span class="dot"></span></div>
+
+<header class="home-header" id="hero">
+  <div class="loop-wrap">
+    <video muted loop playsinline autoplay preload="auto" poster="https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261204_052643_7d69d62b-d00e-4d3d-b505-11c8a6880ff8.png&w=1920&q=85" src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20261204_052837_d9e45929-36e7-4080-b7ae-1d6e0b3612fc.mp4"></video>
+    <div class="grain"></div>
+  </div>
+  <div class="boot" id="boot"></div>
+  <div class="click-layer" id="click" data-cursor-bubble-text="CLICK TO ENTER"></div>
+  <h1><span class="line" id="hl1">MONITOR</span><span class="line" id="hl2">RECOVER</span></h1>
+  <div class="corner" id="corner">AI-POWERED SAP OPERATIONS<br>SHORT DUMPS · BACKGROUND JOBS ·<br>RFC QUEUES · HANA MEMORY · RCA<br>ENTIRELY ON A LAPTOP.</div>
+  <div class="skip" id="skip">SKIP INTRO <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"><path d="M2 8h11M9 4l4 4-4 4"/></svg></div>
+  <div class="hair" id="hair"></div>
+  <div class="dive-wrap" id="dive"><div class="shade" id="shade"></div><video muted playsinline preload="auto" src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20261204_052900_326755b7-0208-470f-a280-cf6feb400b92.mp4" id="dive-video"></video><video muted playsinline preload="auto" src="https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/84e0f229-61cf-4457-a722-5f6e53f55f9d.mp4" id="return-video"></video></div>
+</header>
+
+<div id="app">
+  <!-- login -->
+  <section id="page-login" class="section">
+    <div class="card" style="max-width:420px">
+      <h2 data-decode="SIGN IN" data-stagger="0.06">SIGN IN</h2>
+      <div class="alert alert-error hidden" id="login-err">Incorrect username or password.</div>
+      <form id="login-form">
+        <label>USERNAME</label><input type="text" id="login-user" placeholder="admin" required>
+        <label style="margin-top:14px">PASSWORD</label><input type="password" id="login-pass" placeholder="••••••••" required>
+        <button type="submit" class="btn" style="margin-top:18px;width:100%">ENTER</button>
+      </form>
+      <div style="margin-top:16px;font-size:var(--small);color:var(--dim);letter-spacing:.02em">
+        Seeded: admin / admin@basispulse.local · operator / operator@basispulse.local · viewer / viewer@basispulse.local
+      </div>
+    </div>
+  </section>
+
+  <!-- overview -->
+  <section id="page-overview" class="section hidden">
+    <h2 data-decode="OVERVIEW DASHBOARD" data-stagger="0.06">OVERVIEW DASHBOARD</h2>
+    <div class="metrics" id="metrics-grid"></div>
+    <div class="card">
+      <h3>RECENT INCIDENTS</h3>
+      <table id="overview-table"><thead><tr><th>ID</th><th>Title</th><th>Severity</th><th>Status</th><th>Authenticity</th><th>Source</th></tr></thead><tbody></tbody></table>
+    </div>
+  </section>
+
+  <!-- incidents -->
+  <section id="page-incidents" class="section hidden">
+    <h2 data-decode="INCIDENTS" data-stagger="0.06">INCIDENTS</h2>
+    <div class="card">
+      <table id="incidents-table"><thead><tr><th>ID</th><th>Title</th><th>Severity</th><th>Status</th><th>Events</th><th>Authenticity</th><th>Actions</th></tr></thead><tbody></tbody></table>
+    </div>
+  </section>
+
+  <!-- incident detail -->
+  <section id="page-incident" class="section hidden">
+    <h2 id="inc-detail-title" data-decode="INCIDENT DETAIL" data-stagger="0.06">INCIDENT DETAIL</h2>
+    <div id="inc-detail-meta" class="mono" style="margin-bottom:16px"></div>
+    <div class="card">
+      <h3>ROOT-CAUSE ANALYSIS</h3>
+      <div id="rca-content" class="mono" style="line-height:1.6">Select an incident to view its RCA.</div>
+    </div>
+    <div class="card" style="margin-top:20px">
+      <h3>REMEDIATION</h3>
+      <div id="rem-actions"></div>
+    </div>
+    <div style="margin-top:16px"><a href="#/incidents" class="btn-ghost">← BACK TO INCIDENTS</a></div>
+  </section>
+
+  <!-- runbooks -->
+  <section id="page-runbooks" class="section hidden">
+    <h2 data-decode="RUNBOOKS" data-stagger="0.06">RUNBOOKS</h2>
+    <div id="runbooks-list"></div>
+  </section>
+
+  <!-- audit -->
+  <section id="page-audit" class="section hidden">
+    <h2 data-decode="AUDIT TRAIL" data-stagger="0.06">AUDIT TRAIL</h2>
+    <div class="card">
+      <table id="audit-table"><thead><tr><th>At</th><th>Actor</th><th>Action</th><th>Target</th><th>Outcome</th></tr></thead><tbody></tbody></table>
+    </div>
+  </section>
+
+  <!-- demo lab -->
+  <section id="page-demo" class="section hidden">
+    <h2 data-decode="DEMO LAB" data-stagger="0.06">DEMO LAB</h2>
+    <p class="mono" style="color:var(--dim)">All events are labelled <span style="color:#e67e22">SIMULATED_SAP_ERP_WORKLOAD</span> — never presented as a real SAP system.</p>
+    <div id="scenarios-list"></div>
+    <div style="margin-top:24px"><button class="btn btn-danger btn-sm" id="demo-reset">RESET DEMO LAB</button></div>
+  </section>
+
+  <!-- credits -->
+  <section class="credits" id="credits">
+    <h2 data-decode="SOURCE CREDITS" data-stagger="0.06">SOURCE CREDITS</h2>
+    <div class="marquee"><div class="track" id="track"></div></div>
+    <div class="carousel-wrap" style="margin-top:clamp(28px,3vw,44px)">
+      <div style="font-size:var(--small);color:var(--dim);margin-bottom:12px;letter-spacing:.04em">TECH STACK · FASTAPI · POSTGRESQL · OLLAMA · PROMETHEUS · LOKI · GRAFANA ALLOY · NGINX · MIT LICENSE</div>
+      <div class="flickity-carousel" id="carousel">
+        <div class="cell"><div class="poster bf" style="--poster:url('https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261204_052646_70e44779-a76d-4d71-8b3b-22a0ff0cc17d.png&w=2048&q=85')"></div><div class="meta"><span>ST22 SHORT DUMPS</span><span>CLASSIFY + RCA</span></div></div>
+        <div class="cell"><div class="poster rr" style="--poster:url('https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261204_052646_70e44779-a76d-4d71-8b3b-22a0ff0cc17d.png&w=2048&q=85')"></div><div class="meta"><span>SM37 BACKGROUND JOBS</span><span>CORRELATE</span></div></div>
+        <div class="cell"><div class="poster sl" style="--poster:url('https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261204_052646_70e44779-a76d-4d71-8b3b-22a0ff0cc17d.png&w=2048&q=85')"></div><div class="meta"><span>SM58 RFC QUEUES</span><span>RUNBOOKS</span></div></div>
+        <div class="cell"><div class="poster ni" style="--poster:url('https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261204_052646_70e44779-a76d-4d71-8b3b-22a0ff0cc17d.png&w=2048&q=85')"></div><div class="meta"><span>HANA MEMORY</span><span>REMEDIATE</span></div></div>
+        <div class="cell"><div class="poster rr2" style="--poster:url('https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261204_052646_70e44779-a76d-4d71-8b3b-22a0ff0cc17d.png&w=2048&q=85')"></div><div class="meta"><span>DB CONNECTIVITY</span><span>ALLOW-LISTED ACTIONS</span></div></div>
+        <div class="cell"><div class="poster bf2" style="--poster:url('https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261204_052646_70e44779-a76d-4d71-8b3b-22a0ff0cc17d.png&w=2048&q=85')"></div><div class="meta"><span>SIMULATED WORKLOAD</span><span>LABELLED + SAFE</span></div></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script defer src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/ScrollTrigger.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/ScrambleTextPlugin.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/lenis@1.2.3/dist/lenis.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flickity@2.2.1/dist/flickity.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/flickity@2.2.1/dist/flickity.pkgd.min.js"></script>
+<script type="importmap">
+{
+  "imports":{
+    "three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+    "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module" src="app.js"></script>
+</body>
 </html>
